@@ -211,8 +211,8 @@ Go und Node liegen unter `~/.local`. Docker gibt es im Code Server nicht: Das Im
   Abweichungen: Svelte statt React, UID 10001, kein `latest`/`main`-Image.
 - **Echte Trainings- und Gesundheitsdaten nie committen**, auch nicht die PDF mit den alten Daten. **Zum Testen immer nur erfundene Daten**, auch lokal, in Screenshots, Beispielen und Testfällen.
   Auch die Design-Vorlagen in `docs/design/` enthalten nur erfundene Werte.
-- Keine Secrets in Code, Tests, Beispielen oder im Image. Das Repo ist privat, **das Image ist öffentlich**:
-  Interne IPs und Hostnamen gehören nicht ins Programm oder Frontend.
+- Keine Secrets in Code, Tests, Beispielen oder im Image. **Das GitHub-Repo ist vorerst öffentlich, das Image immer:**
+  Interne IPs gehören nirgends ins Repo (Platzhalter wie `<IP von docker02>`), interne Hostnamen nicht ins Programm oder Frontend.
 - Fremde Formate und APIs vor der Umsetzung gegen die aktuelle Doku prüfen.
 - Bei Unklarheiten fragen, bevor sich Architektur, Datenmodell oder Sicherheitsregeln ändern.
 

@@ -22,7 +22,7 @@ Code Server ──push──▶ Forgejo ──Mirror──▶ GitHub ──Tag�
 ## 1. Forgejo → GitHub
 Wie bei labdeck (`docs/forgejo-mirror.md` dort).
 
-1. Auf GitHub leeres **privates** Repo `mrcdlm/gymdeck` anlegen.
+1. Auf GitHub leeres Repo `mrcdlm/gymdeck` anlegen. Es ist vorerst **öffentlich**: Alles, was nach Forgejo gepusht wird, kann jeder lesen.
 2. Fine-grained Token nur für dieses Repo: *Contents* und *Workflows* jeweils Read and write. Ablaufdatum notieren, danach
    scheitert der Mirror still.
 3. Forgejo → gymdeck → Einstellungen → Push-Mirror: `https://github.com/mrcdlm/gymdeck.git`, Benutzer `mrcdlm`, Token als Passwort,
@@ -37,7 +37,7 @@ git push origin main v0.1.0
 
 ## 2. Image auf ghcr.io
 GitHub → Packages → gymdeck → Package settings → *Change visibility* → **Public**. Danach braucht docker02 keinen Token.
-**Das lässt sich nicht rückgängig machen.** Das Repo bleibt privat. Im Image dürfen deshalb keine Zugangsdaten, echten Daten
+**Das lässt sich nicht rückgängig machen.** Im Image und im Repo dürfen deshalb keine Zugangsdaten, echten Daten
 oder internen Adressen stecken.
 
 ## 3. Stack auf docker02
