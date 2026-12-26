@@ -1,0 +1,9 @@
+[Unit]
+Description=gymdeck: nachts nach neuen Patch-Versionen suchen
+
+[Timer]
+# Nach dem PBS-Backup (00:30) und vor dem Neustart-Fenster von docker02 (04:15)
+OnCalendar=*-*-* 03:15:00
+
+[Install]
+WantedBy=timers.target

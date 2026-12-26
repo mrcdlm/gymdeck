@@ -1,0 +1,10 @@
+[Unit]
+Description=gymdeck: neue Patch-Version installieren
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/stacks/gymdeck/update.sh
+TimeoutStartSec=15min

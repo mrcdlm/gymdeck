@@ -1,0 +1,28 @@
+# gymdeck · /opt/stacks/gymdeck/docker-compose.yml · Einrichtung siehe docs/betrieb.md
+name: gymdeck
+services:
+  gymdeck:
+    image: ghcr.io/mrcdlm/gymdeck:${GYMDECK_VERSION:?GYMDECK_VERSION fehlt in .env}
+    container_name: gymdeck
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    ports:
+      - "8095:8080"
+    env_file: .env
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - /srv/gymdeck:/data:Z
+    labels:
+      - diun.enable=false
+    healthcheck:
+      test: ["CMD", "/app/gymdeck", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

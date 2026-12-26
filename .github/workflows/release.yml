@@ -1,0 +1,81 @@
+# Baut und veröffentlicht das Image. Nur bei einem Tag vX.Y.Z, als X.Y.Z und X.Y, nie als latest.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: bash scripts/check-release.sh "$GITHUB_REF_NAME"
+      - name: Tag liegt auf main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+
+  test:
+    needs: check
+    uses: ./.github/workflows/test.yml
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - name: Version bestimmen
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "MINOR=${version%.*}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          pull: true
+          load: true
+          provenance: false
+          build-args: VERSION=${{ env.VERSION }}
+          tags: |
+            ${{ env.IMAGE }}:${{ env.VERSION }}
+            ${{ env.IMAGE }}:${{ env.MINOR }}
+      - name: Image starten wie auf dem Server
+        run: |
+          docker run -d --name probe --read-only --cap-drop ALL --security-opt no-new-privileges \
+            --tmpfs /tmp:size=64m,mode=1777 --health-interval 2s "$IMAGE:$VERSION"
+          for _ in $(seq 30); do
+            state=$(docker inspect -f '{{.State.Health.Status}}' probe)
+            [ "$state" = healthy ] && break
+            sleep 1
+          done
+          docker logs probe
+          [ "$state" = healthy ]
+          docker exec probe /app/gymdeck backup
+          test "$(docker exec probe /app/gymdeck version)" = "$VERSION"
+          docker rm -f probe
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Geprüftes Image veröffentlichen
+        run: |
+          docker push "$IMAGE:$VERSION"
+          docker push "$IMAGE:$MINOR"
