@@ -11,7 +11,7 @@ Signaturen bleiben klassisch, das ist aber erst ein Problem, wenn es solche Rech
 | Verbindung | Schlüsselaustausch | Post-quanten? | Beleg |
 |---|---|---|---|
 | iPhone → NetBird Proxy (VPS) | X25519MLKEM768 | **Ja, wenn das iPhone es anbietet** | Server geprüft an `immich.netvrkit.de` (gleicher Proxy). iOS ab 26 laut Sekundärquellen, nicht selbst gemessen |
-| VPS → mgmt01 (NetBird-Tunnel) | klassisches WireGuard (X25519) | **Nein** | Dokumentiert sind 0.83.1 (VPS) und 0.82.1 (mgmt01), ML-KEM gibt es ab 0.85.0 |
+| VPS → mgmt01 (NetBird-Tunnel) | WireGuard, ML-KEM nur falls eingeschaltet | **Ungeprüft, bis dahin als Nein behandeln** | NetBird ist laut Marco auf 0.85 und könnte ML-KEM. Es ist standardmäßig aus, die Einstellung ist nicht geprüft |
 | mgmt01 → gymdeck (docker02:8095) | keiner, HTTP | **Unverschlüsselt** | nur im Heimnetz |
 | gymdeck → Pocket ID | X25519MLKEM768 | **Ja** | Server geprüft an `id.netvrkit.de`; Go bietet es ab 1.24 von sich aus an |
 | Health Auto Export → gymdeck | wie iPhone → Proxy | **Ungeprüft** | hängt von der App und iOS ab |
@@ -22,12 +22,12 @@ Signaturen bleiben klassisch, das ist aber erst ein Problem, wenn es solche Rech
 | Zertifikate (Let's Encrypt), Passkeys, ID-Token (RS256) | – | **Nein** | klassische Signaturen |
 
 **Ehrliche Zusammenfassung:** gymdeck ist nicht durchgehend post-quanten-geschützt. TLS endet auf dem VPS. Dort liegen die
-Daten kurz im Klartext, und der Weg nach Hause ist bis zum NetBird-Update nur klassisch verschlüsselt.
+Daten kurz im Klartext, und der Weg nach Hause gilt als nur klassisch verschlüsselt, bis ML-KEM in NetBird nachweislich an ist.
 
-## Nächster Schritt: NetBird mit ML-KEM
+## Nächster Schritt: ML-KEM in NetBird einschalten
 Das ist der offene Punkt 12 im Homelab-Standard und schließt die größte Lücke.
 
-1. NetBird-Server, Proxy und den Client auf mgmt01 auf mindestens 0.85 bringen.
+1. Prüfen, dass Server, Proxy **und** der Client auf mgmt01 auf mindestens 0.85 sind. Es müssen beide Tunnelenden sein.
 2. Dashboard: *Settings → Clients → Post-Quantum Key Exchange* auf **Permissive**.
 3. Strict vorerst nicht: Peers ohne ML-KEM verlieren damit die Verbindung.
 

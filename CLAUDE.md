@@ -10,7 +10,7 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
-**Stand:** Nur Spezifikation, noch kein Code. Nächster Schritt ist Phase 0.
+**Stand:** Phase 0 ist gebaut und lokal getestet. Offen ist ihre Abnahme (Image, docker02, nächtlicher Patch). Danach Phase 1.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -49,7 +49,7 @@ Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Ar
 /web                  Svelte-Frontend
 /e2e                  Playwright
 /deploy               docker-compose.yml, .env.example, Update-Skript mit systemd-Timer
-/scripts              patch.sh
+/scripts              patch.sh, audit.sh (bekannte Lücken), check-release.sh (darf der Tag raus?)
 ```
 
 ## Begriffe (UI → Code)
@@ -186,11 +186,12 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
 - Kontrast mindestens 4,5:1 auch über dem hellen Teil des Verlaufs. Farbe nie als einziges Merkmal, Diagramme mit Textalternative.
 - `prefers-reduced-motion` und `prefers-reduced-transparency` beachten.
 
-## Befehle (gelten ab Phase 0)
+## Befehle
 ```sh
 go vet ./... && go test ./...
 npm --prefix web run dev | build | lint | test
-npm --prefix e2e test
+npm --prefix e2e test     # baut Frontend und Programm selbst; braucht Browser-Bibliotheken, die im Code Server fehlen
+bash deploy/update_test.sh
 ./scripts/patch.sh        # Sicherheits- und Patch-Update: aktualisieren, testen, nach Rückfrage taggen und pushen
 ```
 Go und Node liegen unter `~/.local`. Docker gibt es im Code Server nicht: Das Image baut GitHub, getestet wird auf docker02.

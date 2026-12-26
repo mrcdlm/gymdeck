@@ -1,7 +1,7 @@
 # Betrieb
 
 Grundlage ist der [Homelab-Standard](https://claude.ai/artifact/7SZgPYV8ky1wbemzH9cLtF).
-Die Dateien für docker02 entstehen in Phase 0 unter `/deploy`. Bis dahin gelten die Beispiele hier.
+Die Dateien für docker02 liegen in [/deploy](../deploy).
 
 ```
 iPhone ──HTTPS──▶ VPS: NetBird Proxy ──Tunnel──▶ mgmt01 ──HTTP──▶ docker02:8095 (gymdeck)
@@ -41,53 +41,32 @@ GitHub → Packages → gymdeck → Package settings → *Change visibility* →
 oder internen Adressen stecken.
 
 ## 3. Stack auf docker02
+Als root. Aus [/deploy](../deploy) gehören `docker-compose.yml`, `.env.example`, `update.env.example` und `update.sh` nach
+`/opt/stacks/gymdeck`, die beiden `gymdeck-update.*` nach `/etc/systemd/system`.
 
 ```sh
 mkdir -p /opt/stacks/gymdeck /srv/gymdeck
 chown 10001:10001 /srv/gymdeck && chmod 700 /srv/gymdeck
+
+cd /opt/stacks/gymdeck
+cp .env.example .env && cp update.env.example update.env
+chmod 600 .env update.env        # danach Version und Pushover-Daten eintragen
+docker compose up -d && docker compose ps
+
+systemctl daemon-reload
+systemctl enable --now gymdeck-update.timer
+systemctl start gymdeck-update.service && journalctl -u gymdeck-update.service -n 20
 ```
 
-`/opt/stacks/gymdeck/docker-compose.yml`:
+`TRUSTED_PROXIES` ist die Adresse, von der die Anfragen des NetBird Proxy ankommen: `<IP von mgmt01>`. Nach dem
+ersten Zugriff im Log prüfen.
 
-```yaml
-name: gymdeck
-services:
-  gymdeck:
-    image: ghcr.io/mrcdlm/gymdeck:${GYMDECK_VERSION:?GYMDECK_VERSION fehlt in .env}
-    container_name: gymdeck
-    restart: unless-stopped
-    read_only: true
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges:true]
-    pids_limit: 256
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    ports:
-      - "8095:8080"
-    env_file: .env
-    environment:
-      TZ: Europe/Berlin
-    volumes:
-      - /srv/gymdeck:/data:Z
-    labels:
-      - diun.enable=false
-    healthcheck:
-      test: ["CMD", "/app/gymdeck", "healthcheck"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 20s
-```
-
-`/opt/stacks/gymdeck/.env` (danach `chmod 600 .env`):
+**Ab Phase 1** kommen in die `.env`:
 
 ```sh
-GYMDECK_VERSION=0.1.0
 GYMDECK_BASE_URL=https://gymdeck.netvrkit.de
 # openssl rand -base64 32 · zusätzlich in Vaultwarden sichern
 GYMDECK_SECRET_KEY=
-# Nur diese Adresse darf die echte Client-IP mitteilen (mgmt01, nach dem ersten Zugriff im Log prüfen)
-TRUSTED_PROXIES=<IP von mgmt01>
 
 # Optional: Login über Pocket ID. Leer = aus
 OIDC_ISSUER=
@@ -95,14 +74,11 @@ OIDC_CLIENT_ID=
 OIDC_CLIENT_SECRET=
 # PASSWORD_LOGIN=false
 # OIDC_REQUIRE_PQ=true
-
-# Optional: Ping nach dem täglichen Backup
-# HC_PING_URL=http://<IP von mgmt01>:8000/ping/…
 ```
 
 Ohne `GYMDECK_SECRET_KEY` sind TOTP-Geheimnisse und Garmin-Schlüssel in einem Backup nicht mehr lesbar.
 
-**Erster Start:** `docker compose up -d`, dann `docker compose logs gymdeck`. Dort steht der Einrichtungscode für das erste Konto.
+**Erstes Konto (ab Phase 1):** Der Einrichtungscode steht in `docker compose logs gymdeck`.
 
 `/healthz` antwortet mit 200, wenn Server und Datenbank arbeiten, und verrät sonst nichts, auch keine Version.
 
@@ -158,15 +134,16 @@ sollte dort eingetragen werden.
 
 1. GitHub prüft täglich auf bekannte Lücken. Treffer lassen den Workflow scheitern, GitHub schickt eine Mail (in Phase 0 prüfen, dass sie ankommt).
 2. Im Code Server: `./scripts/patch.sh`. Aktualisiert Go und Pakete auf die neuesten Patches, testet, zeigt die Änderungen.
-   Nach deinem Ja: Commit, Tag, Push.
+   Nach deinem Ja: Commit, Tag, Push. Mit `--neu` auch ohne neue Pakete, z. B. für eigene Korrekturen oder ein frisches Basis-Image.
 3. GitHub testet erneut und baut das Image.
 4. docker02 prüft nachts um 03:15, also nach dem PBS-Backup (00:30) und vor dem Neustart-Fenster (04:15).
 
 **Was der Timer auf docker02 tut:**
 - Er sucht auf ghcr.io das höchste `X.Y.Z` mit gleichem `X.Y`. Nie eine neue Minor-Version, nie abwärts.
-- Datenbank sichern, exakte Version in die `.env` schreiben, `docker compose pull` und `up -d`.
+- Image laden, Datenbank sichern, exakte Version in die `.env` schreiben, `docker compose up -d`. Klappt Laden oder Sichern
+  nicht, bleibt alles, wie es ist.
 - Bis zu 2 Minuten auf `healthy` warten. Sonst alte Version zurück in die `.env`, neu starten, die fehlerhafte Version merken und
-  nicht erneut versuchen.
+  nicht erneut versuchen (`/opt/stacks/gymdeck/.fehlgeschlagene-versionen`).
 - Ergebnis per Pushover, bei Fehler mit hoher Priorität.
 
 In der `.env` steht damit immer die Version, die wirklich läuft. In Arcane bleibt Auto-Update für den Stack aus.
