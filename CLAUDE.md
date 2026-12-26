@@ -1,0 +1,231 @@
+# CLAUDE.md – Projekt „gymdeck“
+
+Selbst gehostete Trainings-Web-App: Training am iPhone eintragen, Ziele automatisch vorschlagen, Fortschritt,
+Ausdauer und Körpergewicht im Blick behalten. **Ein einziger Docker-Container** auf docker02 (openSUSE MicroOS),
+öffentlich unter `https://gymdeck.netvrkit.de` über den NetBird Reverse Proxy.
+
+Weitere Dokumente (bei Bedarf lesen):
+- [docs/betrieb.md](docs/betrieb.md): Hosting, Updates, Backup, Mirror, Pocket ID
+- [docs/post-quanten.md](docs/post-quanten.md): was heute wirklich post-quanten-geschützt ist
+- [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
+- [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
+
+**Stand:** Nur Spezifikation, noch kein Code. Nächster Schritt ist Phase 0.
+
+## Ziele
+1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
+2. gymdeck schlägt Gewicht und Wiederholungen fürs nächste Mal vor.
+3. Fortschritt ab dem ersten Training (08.12.2026) lückenlos sichtbar, auch nach dem Import alter Daten.
+4. Pläne sind im Web-UI frei anpassbar.
+5. Gesundheitsdaten kommen möglichst von selbst herein.
+6. Sicherheitsupdates sind mit wenig Aufwand eingespielt.
+
+**Bewusst nicht:** Kalorien- oder Ernährungstracking, offene Registrierung, Mailversand, Mehrsprachigkeit (nur Deutsch).
+
+## Tech-Stack (verbindlich)
+| Teil | Wahl |
+|---|---|
+| Backend | Go 1.27 (`toolchain`-Zeile auf neuestem Patch), `net/http` mit eingebautem Router |
+| Datenbank | SQLite im WAL-Modus, `modernc.org/sqlite` (ohne CGO), `/data/gymdeck.db`, Migrationen beim Start |
+| Login | Argon2id (`golang.org/x/crypto`), optional OIDC mit `coreos/go-oidc/v3` und `golang.org/x/oauth2` |
+| Frontend | Svelte 5, TypeScript, Vite; statischer Build per `go:embed` im Go-Programm |
+| Offline | Service Worker und IndexedDB |
+| Diagramme | eigene SVG-Komponenten, keine Diagramm-Bibliothek |
+| Tests | `go test`, Vitest, Playwright (WebKit, iPhone-Format) |
+| Image | Multi-Stage, `distroless/static`, UID/GID 10001, nur amd64 |
+
+Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Arbeit. Vorher kurz begründen.
+
+## Verzeichnisstruktur
+```
+/cmd/gymdeck          main.go; Unterbefehle: serve, healthcheck, backup, reset-password
+/internal/config      Umgebungsvariablen
+/internal/store       SQLite, Migrationen, Abfragen
+/internal/auth        Passwort, TOTP, Sitzungen, OIDC, API-Tokens
+/internal/training    Fachregeln: Progression, 1RM, Volumen, Heatmap (reine Funktionen ohne DB)
+/internal/ingest      Datenquellen: healthautoexport, später garmin
+/internal/transfer    Import und Export
+/internal/api         HTTP-Handler, Middleware
+/web                  Svelte-Frontend
+/e2e                  Playwright
+/deploy               docker-compose.yml, .env.example, Update-Skript mit systemd-Timer
+/scripts              patch.sh
+```
+
+## Begriffe (UI → Code)
+| UI | Code | Bedeutung |
+|---|---|---|
+| Programm | `program` | Trainingsplan, z. B. „Ganzkörper“ |
+| Einheit | `program_day` | Vorlage für einen Trainingstag, z. B. „Plan A“ |
+| Training | `workout` | tatsächlich absolviert, mit Datum |
+| Übung | `exercise` | z. B. „Beinpresse“ |
+| Satz | `set` | kg × Wdh |
+
+## Trainingspläne
+- Beliebig viele Programme mit beliebig vielen Einheiten und freien Namen; eines ist aktiv.
+- Reihenfolge je Programm: im Wechsel (nächste Einheit nach der zuletzt trainierten), feste Wochentage oder frei.
+  Man darf immer eine andere Einheit wählen.
+- Je Übung in einer Einheit: Zahl der Sätze, Wiederholungsbereich, Pause (Standard 2 min), Supersatz-Gruppe, Notiz.
+- Je Übung allgemein: Satzart (Gewicht × Wdh, Körpergewicht mit optionalem Zusatzgewicht, Zeit), Gewichtsstufe, Muskelgruppen.
+- Bearbeiten am iPhone: hinzufügen, sortieren, kopieren, tauschen, entfernen. Im laufenden Training zusätzlich „nur heute“.
+- **Im Code gibt es kein „A“ oder „B“.** Der Plan unten ist nur die Startvorlage für neue Benutzer.
+- Änderungen gelten ab dann. Absolvierte Trainings speichern die damaligen Vorgaben selbst und ändern sich nie.
+- Übungen mit Historie werden archiviert, nicht gelöscht.
+
+### Startvorlage „Ganzkörper“ (im Wechsel, Gym80-Geräte)
+| Plan A | Vorgabe | Muskelgruppen |
+|---|---|---|
+| Beinpresse | 3 × 8–12 | Oberschenkel vorne, Gesäß |
+| Brustpresse | 3 × 8–12 | Brust |
+| Latzug | 3 × 8–12 | Rücken |
+| Beinbeuger | 3 × 10–15 | Oberschenkel hinten |
+| Schulterpresse | 2 × 8–12 | Schultern |
+| Bauchmaschine/Crunch | 2 × 10–15 | Bauch |
+
+| Plan B | Vorgabe | Muskelgruppen |
+|---|---|---|
+| Beinpresse Füße tief (alternativ Hackenschmidt) | 3 × 8–12 | Oberschenkel vorne, Gesäß |
+| Rudern sitzend | 3 × 8–12 | Rücken |
+| Schrägbankdrücken Maschine | 3 × 8–12 | Brust |
+| Beinstrecker | 2 × 12–15 | Oberschenkel vorne |
+| Rückenstrecker | 2 × 10–15 | unterer Rücken |
+| Bizepsmaschine (Supersatz) | 2 × 10–15 | Bizeps |
+| Trizepsmaschine (Supersatz) | 2 × 10–15 | Trizeps |
+
+Weitere Muskelgruppen: Waden, Unterarme. „Beinpresse“, „Beinpresse Füße tief“ und „Hackenschmidt“ sind drei
+getrennte Übungen mit eigenem Verlauf.
+
+## Fachregeln
+Alle Regeln liegen in `/internal/training` und haben Tests. Aufwärmsätze sind markiert und zählen nirgends mit.
+
+**Nur Sätze werden gespeichert, Auswertungen immer berechnet.** 1RM, Volumen, Heatmap und Trends stehen nie in der
+Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläufen.
+
+- **Geschätztes 1RM (Epley):** `kg × (1 + Wdh/30)`, bei 1 Wdh das Gewicht selbst. Je Training zählt der beste Satz der Übung.
+- **Volumen:** Summe `kg × Wdh`, pro Training und pro Woche (Mo–So). Bei Körpergewicht zählt nur das Zusatzgewicht.
+- **Heatmap:** letzte 28 Tage. Jeder Satz zählt für **jede** zugeordnete Muskelgruppe voll.
+  Stufen: 0 = untrainiert, 1–7, 8–15, ab 16.
+- **Doppelte Progression:** Grundlage ist das letzte Training mit dieser Übung, egal in welcher Einheit.
+  1. Alle geplanten Sätze an der Obergrenze: Gewicht um eine Stufe erhöhen, Ziel ist wieder der ganze Bereich.
+  2. Sonst gleiches Gewicht, Ziel pro Satz „letztes Mal + 1“, höchstens die Obergrenze.
+  3. Weniger Sätze als geplant gelten als nicht geschafft. Bei gemischten Gewichten zählt das niedrigste.
+  4. Ohne Historie: nur der Bereich, markiert als „neu“.
+  Ziele sind Vorschläge und überschreibbar. Übungen auf Zeit steigern um 5 s statt um 1 Wdh.
+- **Gewichtstrend:** Hauptwert ist der Durchschnitt der Woche (Mo–So). Trendlinie: lineare Regression über die
+  Wochenmittel, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
+- **Kalender:** Gym, Ausdauer, beides, Pause, heute.
+
+**Testfälle (erfundene Werte):**
+- 90 kg × 10 → 1RM 120 kg.
+- Startvorlage, 2× Plan A und 2× Plan B → 66 Sätze; Oberschenkel vorne 16, Brust, Rücken und Gesäß je 12,
+  Waden und Unterarme 0.
+- Beinpresse 80 kg, zuletzt 12/11/9, Stufe 5 kg → Ziel 80 kg 12/12/10. Nach 12/12/12 → 85 kg, 8–12.
+
+## Datenmodell (Grundregeln)
+- Jede Zeile mit Nutzerdaten hat `user_id`, jede Abfrage filtert danach. Fremde IDs ergeben 404, nicht 403.
+- Benutzer sind intern. Anmeldewege hängen daran: Passwort und OIDC-Identitäten (`issuer` + `sub`, **nie** E-Mail).
+- `workout`: `local_date` Pflicht, `started_at`/`ended_at` **optional**, weil alte Einheiten oft keine Uhrzeit haben.
+  Sortiert wird nach Datum, dann Uhrzeit, dann Anlage.
+- Ganzzahlen: Gewichte in Gramm, Strecken in Metern, Dauer in Sekunden. Zeitpunkte in UTC, `local_date` in Europe/Berlin.
+- IDs sind UUIDs und entstehen auf dem Gerät. Schreiben ist wiederholbar: zweimal senden ergibt einen Eintrag.
+- Jeder Eintrag kennt seine Herkunft: `source` (`manual`, `import`, `apple_health`, `garmin`) und `source_id`.
+- Ausdauer, Körpergewicht und Gesundheitswerte haben **quellenneutrale** Tabellen (siehe docs/datenquellen.md).
+- Migrationen nur vorwärts, vor jeder automatisch ein Backup.
+- **Neue Migrationen nur in Minor-Versionen** (0.2.0), nie in Patches (0.1.1). Sonst ist der automatische Rückweg nicht sicher.
+
+## Offline
+- Offline geht: Training starten, Sätze eintragen, korrigieren, abschließen. Ziele und „Letztes Mal“ für alle Einheiten
+  des aktiven Programms liegen auf dem Gerät.
+- Verläufe, Kalender und Plan-Bearbeitung brauchen eine Verbindung.
+- Jeder Satz wird sofort lokal gespeichert, dann übertragen. Offenes ist sichtbar markiert.
+- iOS kennt keinen Background Sync: übertragen wird beim Öffnen, beim Zurückkehren und bei „online“.
+- Bei Konflikten gewinnt pro Satz die letzte Änderung.
+- Abgelaufene Sitzung: Nichts Lokales löschen, nach dem Login weiter übertragen.
+- Berechnungen bleiben im Backend. Das Gerät zeigt mitgelieferte Ziele an und rechnet nicht selbst.
+- **Pausen-Timer** über die Endzeit, nicht über einen Zähler, damit er nach dem Sperren stimmt. Wake Lock, wenn verfügbar.
+  Kein Signal bei gesperrtem Bildschirm (ginge nur mit Web Push, nicht geplant). iOS-Web-Apps können nicht vibrieren.
+
+## Login und Sicherheit
+Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Bequemlichkeit.
+
+- **Passwort-Login** ist Standard: ab 12 Zeichen, Argon2id, gleiche Antwort und Dauer bei falschem Benutzer oder Passwort.
+  Wartezeit steigt je Konto und je IP; ein Konto wird nie dauerhaft gesperrt.
+- **TOTP** optional, wird bei der Einrichtung empfohlen, mit Einmal-Wiederherstellungscodes.
+- **Erstes Konto:** nur mit Einrichtungscode aus dem Container-Log. Weitere Benutzer legt der Admin per Einmal-Link an.
+- **Passwort vergessen:** `gymdeck reset-password <benutzer>` im Container. Beendet alle Sitzungen und entfernt TOTP.
+- **Sitzungen** serverseitig, Token nur gehasht in der DB, 90 Tage gleitend, im UI einzeln beendbar.
+  Cookie `__Host-gymdeck`: HttpOnly, Secure, SameSite=Lax.
+- **CSRF:** `http.CrossOriginProtection` für alle schreibenden Anfragen mit Cookie.
+- **CSP** nur `'self'`, kein Inline-Skript, keine fremden Domains. Schrift Inter liegt im Image. Dazu HSTS, `nosniff`, `frame-ancestors 'none'`.
+- **OIDC optional**, aktiv sobald `OIDC_ISSUER`, `OIDC_CLIENT_ID` und `OIDC_CLIENT_SECRET` gesetzt sind:
+  - Authorization Code mit PKCE S256, `state`, `nonce`, Prüfung von `iss` und ID-Token
+  - Verknüpfen nur aus einer angemeldeten Sitzung, **nie automatisch über die E-Mail**. Unbekannte OIDC-Benutzer werden abgewiesen
+  - Logout beendet die eigene Sitzung und leitet zum `end_session_endpoint` mit `id_token_hint`
+  - `PASSWORD_LOGIN=false` schaltet das Passwort-Login ab, nur wirksam bei verknüpftem Admin
+- **iOS-Risiko bei OIDC:** Installierte Web-Apps verlieren beim Wechsel zur Login-Domain teils das Cookie. Am echten iPhone testen.
+  Falls nötig: Die Login-Seite zeigt einen kurzlebigen Einmalcode, den man **in der App eintippt**. Niemals die App nur
+  abfragen lassen, ob der Login fertig ist, denn damit ließe sich über einen untergeschobenen Link eine Sitzung stehlen.
+- **API-Tokens** für Datenquellen: je Benutzer, nur als Hash gespeichert, dürfen ausschließlich Daten anliefern.
+- **Client-IP** aus `X-Forwarded-For` nur, wenn die Anfrage aus `TRUSTED_PROXIES` kommt.
+- TOTP-Geheimnisse und Garmin-Schlüssel liegen AES-256-GCM-verschlüsselt in der DB (`GYMDECK_SECRET_KEY`).
+- Größenlimit für jeden Request. Passwörter, Tokens und Gesundheitswerte nie ins Log.
+- **TLS:** `CurvePreferences` nie setzen, das würde den hybriden Post-Quanten-Schlüsselaustausch abschalten. Die ausgehandelte
+  Gruppe zum OIDC-Server protokollieren. Nichts „post-quanten-sicher“ nennen, was docs/post-quanten.md nicht belegt.
+
+## Design
+Look aus `docs/design/`: Glas-Karten über Sonnenuntergang, große leichte Zahlen, Dock unten. Immer dunkel.
+Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (sie laden z. B. Google Fonts).
+
+- Farben: Karten `rgba(14,18,36,.52)` mit Blur, Akzent `#a9c8ff`, Gym `#b5a4ff`, Ausdauer `#7ee0b0`, Hinweis `#ffd28a`,
+  zweite Linie `#d7b4ff`. Heatmap `#F5C451`, `#F08A3C`, `#E8505B`, untrainiert `#8a91a3`. Als CSS-Variablen anlegen.
+- Inter 300–600, große Zahlen in 300, Ziffern `tabular-nums`. Deutsche Schreibweise: `10.733`, `108,2 kg`, `23.12.`
+- **Mobil zuerst (390 px).** Bedienflächen ab 44 px, Wichtiges in Daumenreichweite unten, Safe Areas beachten.
+- Eingabefelder mit mindestens 16 px Schrift (sonst zoomt iOS) und `inputmode="decimal"`. Komma und Punkt annehmen.
+- Ein Satz ist im Normalfall **ein Tipp**: Ziel ist vorausgefüllt, „erledigt“ speichert und startet die Pause.
+  Dazu große −/+ Tasten in Gewichtsstufen.
+- Kontrast mindestens 4,5:1 auch über dem hellen Teil des Verlaufs. Farbe nie als einziges Merkmal, Diagramme mit Textalternative.
+- `prefers-reduced-motion` und `prefers-reduced-transparency` beachten.
+
+## Befehle (gelten ab Phase 0)
+```sh
+go vet ./... && go test ./...
+npm --prefix web run dev | build | lint | test
+npm --prefix e2e test
+./scripts/patch.sh        # Sicherheits- und Patch-Update: aktualisieren, testen, nach Rückfrage taggen und pushen
+```
+Go und Node liegen unter `~/.local`. Docker gibt es im Code Server nicht: Das Image baut GitHub, getestet wird auf docker02.
+
+## Release
+- Entwickelt wird auf Forgejo (`origin`), ein Push-Mirror überträgt nach GitHub. **Nie auf GitHub ändern**, der Mirror überschreibt es.
+- Kein Forgejo-Runner. `.forgejo/workflows/README.md` anlegen, damit Forgejo die GitHub-Workflows nicht selbst ausführt.
+- `test.yml`: jeder Push, nur Tests. `security.yml`: täglich `govulncheck` und `npm audit`.
+- `release.yml`: nur Tag `vX.Y.Z`. Alle Tests, dann Image `ghcr.io/mrcdlm/gymdeck` als `X.Y.Z` und `X.Y`. **Kein `latest`, kein `main`.**
+  Bricht ab, wenn ein Patch-Tag Migrationen ändert.
+- Actions auf Commit-SHA festnageln.
+- Patches installiert docker02 nachts selbst, neue Minor-Versionen kommen von Hand über Arcane.
+
+## Arbeitsweise
+- Kleine, lauffähige Schritte. Tests und Lint grün, bevor etwas als fertig gilt.
+- Schwesterprojekt labdeck (`~/projects/labdeck`, gleicher Betrieb) als Vorbild für Dockerfile, Workflows, Mirror und Compose nutzen.
+  Abweichungen: Svelte statt React, UID 10001, kein `latest`/`main`-Image.
+- **Echte Trainings- und Gesundheitsdaten nie committen**, auch nicht die PDF mit den alten Daten. **Zum Testen immer nur erfundene Daten**, auch lokal, in Screenshots, Beispielen und Testfällen.
+  Auch die Design-Vorlagen in `docs/design/` enthalten nur erfundene Werte.
+- Keine Secrets in Code, Tests, Beispielen oder im Image. Das Repo ist privat, **das Image ist öffentlich**:
+  Interne IPs und Hostnamen gehören nicht ins Programm oder Frontend.
+- Fremde Formate und APIs vor der Umsetzung gegen die aktuelle Doku prüfen.
+- Bei Unklarheiten fragen, bevor sich Architektur, Datenmodell oder Sicherheitsregeln ändern.
+
+## Phasen
+Jede Phase endet lauffähig und mit erfüllter Abnahme.
+
+| Phase | Inhalt | Abnahme |
+|---|---|---|
+| **0 Grundgerüst** | Server, Migrationen, `/healthz`, leere PWA im Look der Vorlage, Tests, Workflows, Dockerfile, `/deploy`, `patch.sh` | Ein Test-Tag erzeugt ein Image, läuft auf docker02 als `healthy`, ein Patch kommt nachts selbst an, ein kaputter Patch wird zurückgerollt |
+| **1 Login** | Einrichtungscode, Passwort, TOTP, Benutzer, Sitzungen, danach OIDC | Beide Wege am echten iPhone in der installierten App getestet. **Sicherheits-Review, erst danach öffentlich** |
+| **2 Training → 0.1.0** | Übungen, Programme, Eintragen, Ziele, Timer, offline | Ganzes Training im Flugmodus eingetragen und danach vollständig übertragen |
+| **3 Import/Export** | JSON und CSV mit Vorschau, Übernahme der Daten seit 08.12.2026 | Zweimal importieren ergibt keine Dubletten; Export und Import in eine leere DB ergibt denselben Stand |
+| **4 Gesundheitsdaten** | Ausdauer-Log, Körpergewicht, Health Auto Export | Ein Workout der Uhr erscheint ohne Zutun, nichts doppelt |
+| **5 Auswertung** | 1RM, Volumen, Heatmap, Kalender, Übersicht | Testfälle oben erfüllt, Übersicht entspricht der Vorlage |
+| **6 Garmin direkt** | Abruf über die Garmin Personal API | Erst wenn eine Garmin-Uhr da ist |
+
+Spätere Phasen sollen das Datenmodell nur ergänzen, nicht umbauen.

@@ -1,0 +1,30 @@
+# Geheimnisse
+.env
+*.env
+!.env.example
+
+# Echte Daten gehören nie ins Repo
+*.pdf
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/data/
+/import/
+
+# Go
+/bin/
+*.test
+*.out
+
+# Frontend und Tests
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+e2e/.tmp/
+e2e/test-results/
+e2e/playwright-report/
+
+.DS_Store
+.vscode/
+.idea/
