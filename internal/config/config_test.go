@@ -43,3 +43,15 @@ func TestInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestSecretKey(t *testing.T) {
+	c, err := load(env(map[string]string{"GYMDECK_SECRET_KEY": strings.Repeat("A", 43) + "="}))
+	if err != nil || len(c.SecretKey) != 32 {
+		t.Fatal(len(c.SecretKey), err)
+	}
+	for _, bad := range []string{"geheimer-wert", "QUJD"} {
+		if _, err := load(env(map[string]string{"GYMDECK_SECRET_KEY": bad})); err == nil || strings.Contains(err.Error(), bad) {
+			t.Errorf("Fehler ohne den Wert erwartet, bekommen %v", err)
+		}
+	}
+}

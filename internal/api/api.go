@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
+
+	"github.com/mrcdlm/gymdeck/internal/auth"
 )
 
 // Checker prüft, ob die Datenbank antwortet.
@@ -18,6 +20,7 @@ type Checker interface {
 
 type Options struct {
 	DB             Checker
+	Auth           *auth.Service
 	Frontend       fs.FS
 	TrustedProxies []netip.Prefix
 	Log            *slog.Logger
@@ -29,6 +32,7 @@ const maxBody = 1 << 20
 func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(o.DB, o.Log))
+	accounts{o.Auth, o.Log, o.TrustedProxies}.routes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Nicht gefunden")
 	})
@@ -60,8 +64,12 @@ func healthz(db Checker, log *slog.Logger) http.HandlerFunc {
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+	_ = json.NewEncoder(w).Encode(v)
 }

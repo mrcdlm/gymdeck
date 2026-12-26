@@ -2,6 +2,7 @@
 package config
 
 import (
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"net/netip"
@@ -18,6 +19,8 @@ type Config struct {
 	TrustedProxies []netip.Prefix
 	// PingURL wird nach dem täglichen Backup aufgerufen (Healthchecks), leer = aus.
 	PingURL string
+	// SecretKey verschlüsselt Geheimnisse in der Datenbank (AES-256), leer = kein zweiter Faktor möglich.
+	SecretKey []byte
 }
 
 func Load() (Config, error) { return load(os.Getenv) }
@@ -58,6 +61,14 @@ func load(getenv func(string) string) (Config, error) {
 			return c, fmt.Errorf("HC_PING_URL ist keine gültige http(s)-Adresse")
 		}
 		c.PingURL = v
+	}
+	if v := getenv("GYMDECK_SECRET_KEY"); v != "" {
+		key, err := base64.StdEncoding.DecodeString(v)
+		if err != nil || len(key) != 32 {
+			// Wert nicht ausgeben, er ist geheim.
+			return c, fmt.Errorf("GYMDECK_SECRET_KEY muss aus 32 Bytes in Base64 bestehen (openssl rand -base64 32)")
+		}
+		c.SecretKey = key
 	}
 	return c, nil
 }

@@ -59,7 +59,7 @@ systemctl start gymdeck-update.service && journalctl -u gymdeck-update.service -
 ```
 
 `TRUSTED_PROXIES` ist die Adresse, von der die Anfragen des NetBird Proxy ankommen: `<IP von mgmt01>`. Nach dem
-ersten Zugriff im Log prüfen.
+ersten Zugriff im Log prüfen. Fehlt sie, sehen alle Zugriffe gleich aus: Fehlversuche eines Fremden bremsen dann auch dich.
 
 **Ab Phase 1** kommen in die `.env`:
 
@@ -76,9 +76,11 @@ OIDC_CLIENT_SECRET=
 # OIDC_REQUIRE_PQ=true
 ```
 
-Ohne `GYMDECK_SECRET_KEY` sind TOTP-Geheimnisse und Garmin-Schlüssel in einem Backup nicht mehr lesbar.
+Ohne `GYMDECK_SECRET_KEY` lässt sich der zweite Faktor nicht einrichten. Geht der Schlüssel später verloren, sind TOTP-Geheimnisse und Garmin-Schlüssel nicht mehr lesbar, auch nicht aus einem Backup. Anmelden geht dann nur noch mit einem Wiederherstellungscode
+oder nach `reset-password`.
 
-**Erstes Konto (ab Phase 1):** Der Einrichtungscode steht in `docker compose logs gymdeck`.
+**Erstes Konto (ab Phase 1):** Der Einrichtungscode steht in `docker compose logs gymdeck`. Er gilt bis zum nächsten Neustart, dann
+erscheint ein neuer. Weitere Konten: Einstellungen → Benutzer → *Einladen*.
 
 `/healthz` antwortet mit 200, wenn Server und Datenbank arbeiten, und verrät sonst nichts, auch keine Version.
 

@@ -10,7 +10,8 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
-**Stand:** Phase 0 ist gebaut und lokal getestet. Offen ist ihre Abnahme (Image, docker02, nächtlicher Patch). Danach Phase 1.
+**Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
+Passwort, TOTP, Sitzungen und Einladungen sind gebaut, es fehlen OIDC, der Test am iPhone und das Sicherheits-Review.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -222,8 +223,8 @@ Jede Phase endet lauffähig und mit erfüllter Abnahme.
 | Phase | Inhalt | Abnahme |
 |---|---|---|
 | **0 Grundgerüst** | Server, Migrationen, `/healthz`, leere PWA im Look der Vorlage, Tests, Workflows, Dockerfile, `/deploy`, `patch.sh` | Ein Test-Tag erzeugt ein Image, läuft auf docker02 als `healthy`, ein Patch kommt nachts selbst an, ein kaputter Patch wird zurückgerollt |
-| **1 Login** | Einrichtungscode, Passwort, TOTP, Benutzer, Sitzungen, danach OIDC | Beide Wege am echten iPhone in der installierten App getestet. **Sicherheits-Review, erst danach öffentlich** |
-| **2 Training → 0.1.0** | Übungen, Programme, Eintragen, Ziele, Timer, offline | Ganzes Training im Flugmodus eingetragen und danach vollständig übertragen |
+| **1 Login → 0.1.0** | Einrichtungscode, Passwort, TOTP, Benutzer, Sitzungen, danach OIDC | Beide Wege am echten iPhone in der installierten App getestet. **Sicherheits-Review, erst danach öffentlich** |
+| **2 Training → 0.2.0** | Übungen, Programme, Eintragen, Ziele, Timer, offline | Ganzes Training im Flugmodus eingetragen und danach vollständig übertragen |
 | **3 Import/Export** | JSON und CSV mit Vorschau, Übernahme der Daten seit 08.12.2026 | Zweimal importieren ergibt keine Dubletten; Export und Import in eine leere DB ergibt denselben Stand |
 | **4 Gesundheitsdaten** | Ausdauer-Log, Körpergewicht, Health Auto Export | Ein Workout der Uhr erscheint ohne Zutun, nichts doppelt |
 | **5 Auswertung** | 1RM, Volumen, Heatmap, Kalender, Übersicht | Testfälle oben erfüllt, Übersicht entspricht der Vorlage |

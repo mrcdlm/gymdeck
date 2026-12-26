@@ -57,7 +57,7 @@ export const views: readonly View[] = [
     path: '/einstellungen',
     label: 'Einstellungen',
     title: 'Einstellungen',
-    text: 'Hier bearbeitest du bald Pläne, Übungen und dein Konto.',
+    text: 'Pläne und Übungen bearbeitest du bald ebenfalls hier.',
     icon: 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
   },
 ]

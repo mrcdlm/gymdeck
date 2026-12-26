@@ -22,3 +22,9 @@ export function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement 
   path = target
   scrollTo(0, 0)
 }
+
+/** Ersetzt die aktuelle Adresse, z. B. damit kein Einladungslink im Verlauf bleibt. */
+export function go(target: string) {
+  history.replaceState(null, '', target)
+  path = target
+}

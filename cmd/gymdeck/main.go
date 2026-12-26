@@ -16,6 +16,7 @@ import (
 	_ "time/tzdata" // Zeitzonen auch ohne Dateien im Image
 
 	"github.com/mrcdlm/gymdeck/internal/api"
+	"github.com/mrcdlm/gymdeck/internal/auth"
 	"github.com/mrcdlm/gymdeck/internal/config"
 	"github.com/mrcdlm/gymdeck/internal/store"
 	"github.com/mrcdlm/gymdeck/web"
@@ -26,10 +27,11 @@ var version = "dev"
 
 const usage = `Aufruf: gymdeck <befehl>
 
-  serve         Server starten (Standard)
-  healthcheck   prüfen, ob der Server antwortet
-  backup        geprüfte Kopie der Datenbank anlegen
-  version       Version ausgeben
+  serve                      Server starten (Standard)
+  healthcheck                prüfen, ob der Server antwortet
+  backup                     geprüfte Kopie der Datenbank anlegen
+  reset-password <benutzer>  neues Passwort setzen, zweiten Faktor entfernen, alle Geräte abmelden
+  version                    Version ausgeben
 `
 
 func main() {
@@ -54,6 +56,12 @@ func main() {
 			err = healthcheck(ctx, cfg)
 		case "backup":
 			err = backup(ctx, cfg)
+		case "reset-password":
+			if len(os.Args) != 3 {
+				fmt.Fprint(os.Stderr, usage)
+				os.Exit(2)
+			}
+			err = resetPassword(ctx, cfg, os.Args[2])
 		default:
 			fmt.Fprint(os.Stderr, usage)
 			os.Exit(2)
@@ -73,10 +81,21 @@ func serve(ctx context.Context, cfg config.Config) error {
 	}
 	defer func() { _ = db.Close() }()
 
+	logins, err := auth.New(ctx, db, cfg.SecretKey)
+	if err != nil {
+		return err
+	}
+	if code := logins.SetupCode(); code != "" {
+		log.Info("Noch kein Konto vorhanden. Der Einrichtungscode gilt bis zum Neustart", "code", code)
+	}
+	if !logins.TOTPAvailable() {
+		log.Warn("GYMDECK_SECRET_KEY fehlt: Der zweite Faktor lässt sich nicht einrichten")
+	}
+
 	srv := &http.Server{
 		Addr: ":" + strconv.Itoa(cfg.Port),
 		Handler: api.New(api.Options{
-			DB: db, Frontend: web.Dist(), TrustedProxies: cfg.TrustedProxies, Log: log,
+			DB: db, Auth: logins, Frontend: web.Dist(), TrustedProxies: cfg.TrustedProxies, Log: log,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -177,5 +196,23 @@ func backup(ctx context.Context, cfg config.Config) error {
 		return err
 	}
 	fmt.Println(path)
+	return nil
+}
+
+func resetPassword(ctx context.Context, cfg config.Config, name string) error {
+	db, err := store.OpenExisting(ctx, cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = db.Close() }()
+	password, err := auth.ResetPassword(ctx, db, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("Benutzer %q gibt es nicht", name)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Println("Neues Passwort:", password)
+	fmt.Println("Der zweite Faktor ist aus und alle Geräte sind abgemeldet. Bitte nach dem Anmelden ein eigenes Passwort setzen.")
 	return nil
 }

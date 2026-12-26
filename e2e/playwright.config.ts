@@ -10,15 +10,25 @@ export default defineConfig({
   workers: 2,
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  // Den Service Worker schaltet nur der Offline-Test ein: Sonst prüfen die Tests evtl. den Cache statt den Server.
-  use: { ...iPhone, serviceWorkers: 'block', baseURL: 'http://localhost:18095', locale: 'de-DE', trace: 'retain-on-failure' },
+  use: {
+    ...iPhone,
+    // Den Service Worker schaltet nur der Offline-Test ein: Sonst prüfen die Tests evtl. den Cache statt den Server.
+    serviceWorkers: 'block',
+    baseURL: 'https://localhost:18095',
+    ignoreHTTPSErrors: true,
+    locale: 'de-DE',
+    trace: 'retain-on-failure',
+  },
   projects: [
-    { name: 'webkit', use: { browserName: 'webkit' } },
-    { name: 'chromium', use: { browserName: 'chromium' } },
+    // Legt das erste Konto an. Die anderen Tests starten mit dieser Anmeldung.
+    { name: 'setup', testMatch: 'account.setup.ts', use: { browserName: 'webkit' } },
+    { name: 'webkit', dependencies: ['setup'], use: { browserName: 'webkit', storageState: '.tmp/admin.json' } },
+    { name: 'chromium', dependencies: ['setup'], use: { browserName: 'chromium', storageState: '.tmp/admin.json' } },
   ],
   webServer: {
     command: './start-server.sh',
-    url: 'http://localhost:18095/healthz',
+    url: 'https://localhost:18095/healthz',
+    ignoreHTTPSErrors: true,
     reuseExistingServer: false,
     timeout: 120_000,
   },

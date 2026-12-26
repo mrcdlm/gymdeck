@@ -1,23 +1,47 @@
 <script lang="ts">
+  import Account from './lib/Account.svelte'
   import Dock from './lib/Dock.svelte'
+  import Login from './lib/Login.svelte'
   import { router } from './lib/router.svelte'
+  import { refresh, session } from './lib/session.svelte'
 
   let online = $state(navigator.onLine)
+
+  void refresh()
+
+  function connected() {
+    online = true
+    void refresh()
+  }
 </script>
 
-<svelte:window ononline={() => (online = true)} onoffline={() => (online = false)} />
+<svelte:window ononline={connected} onoffline={() => (online = false)} />
+<svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && void refresh()} />
 <svelte:head><title>{router.view.title} · gymdeck</title></svelte:head>
 
-<main>
-  <header>
-    <h1>{router.view.title}</h1>
-    <p class="status" role="status">{online ? '' : 'Offline'}</p>
-  </header>
-  <section class="glass">
-    <p>{router.view.text}</p>
-  </section>
-</main>
-<Dock />
+{#if session.phase === 'setup' || session.phase === 'login'}
+  <Login />
+{:else if session.phase === 'unreachable'}
+  <main>
+    <h1>gymdeck</h1>
+    <section class="glass">
+      <p role="alert">Der Server ist nicht erreichbar.</p>
+      <button onclick={refresh}>Erneut versuchen</button>
+    </section>
+  </main>
+{:else if session.phase === 'app'}
+  <main>
+    <header>
+      <h1>{router.view.title}</h1>
+      <p class="status" role="status">{online ? '' : 'Offline'}</p>
+    </header>
+    <section class="glass">
+      <p>{router.view.text}</p>
+    </section>
+    {#if router.view.path === '/einstellungen'}<Account />{/if}
+  </main>
+  <Dock />
+{/if}
 
 <style>
   main {
@@ -50,6 +74,10 @@
     font-size: 13px;
   }
   section {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
     padding: 22px 24px;
     color: var(--text-soft);
   }
