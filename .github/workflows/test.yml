@@ -20,6 +20,8 @@ jobs:
         with: { go-version-file: go.mod }
       - run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
       - run: go mod tidy -diff
+      # Das Go-Programm bettet web/dist ein. Gebaut wird es hier nicht, eine leere Datei genügt.
+      - run: mkdir -p web/dist && touch web/dist/.gitkeep
       - run: go vet ./...
       - run: go test -race ./...
       - run: bash deploy/update_test.sh
