@@ -45,7 +45,7 @@ var (
 	ErrTOTPActive   = errors.New("Der zweite Faktor ist schon eingerichtet")
 	ErrTOTPPending  = errors.New("Bitte die Einrichtung des zweiten Faktors neu starten")
 	ErrBusy         = errors.New("Der Server ist gerade ausgelastet, bitte gleich noch einmal versuchen")
-	ErrSelf         = errors.New("Das eigene Konto lässt sich hier nicht löschen")
+	ErrSelf         = errors.New("Das eigene Konto lässt sich hier nicht ändern")
 )
 
 // WaitError: zu viele Fehlversuche.
@@ -339,7 +339,7 @@ func ResetPassword(ctx context.Context, db *store.Store, name string) (string, e
 	if err != nil {
 		return "", err
 	}
-	password := strings.ToLower(group(rand.Text()[:20]))
+	password := randomPassword()
 	return password, db.ResetLogin(ctx, u.ID, hashPassword(password))
 }
 
@@ -424,12 +424,42 @@ func (s *Service) AcceptInvite(ctx context.Context, token, name, password string
 	return u, err
 }
 
-func (s *Service) DeleteUser(ctx context.Context, admin store.User, id string) error {
+// confirmFor fragt vor Eingriffen in fremde Konten das Passwort des Admins ab. So genügt ein offenes Gerät dafür nicht.
+func (s *Service) confirmFor(ctx context.Context, admin store.User, password, id string) error {
 	if id == admin.ID {
 		return ErrSelf
 	}
+	return s.confirm(ctx, admin, password)
+}
+
+func (s *Service) DeleteUser(ctx context.Context, admin store.User, password, id string) error {
+	if err := s.confirmFor(ctx, admin, password, id); err != nil {
+		return err
+	}
 	return s.db.DeleteUser(ctx, id)
 }
+
+func (s *Service) SetAdmin(ctx context.Context, admin store.User, password, id string, value bool) error {
+	if err := s.confirmFor(ctx, admin, password, id); err != nil {
+		return err
+	}
+	return s.db.SetAdmin(ctx, id, value)
+}
+
+// ResetUser hilft jemandem, der nicht mehr hineinkommt: neues Passwort, zweiter Faktor aus, alle Geräte abgemeldet.
+func (s *Service) ResetUser(ctx context.Context, admin store.User, password, id string) (string, error) {
+	if err := s.confirmFor(ctx, admin, password, id); err != nil {
+		return "", err
+	}
+	fresh := randomPassword()
+	hash, err := s.hash(ctx, fresh)
+	if err != nil {
+		return "", err
+	}
+	return fresh, s.db.ResetLogin(ctx, id, hash)
+}
+
+func randomPassword() string { return strings.ToLower(group(rand.Text()[:20])) }
 
 // ipKey fasst IPv6 je /64 zusammen, denn so viele Adressen hat jeder Anschluss.
 func ipKey(c Client) throttleKey {

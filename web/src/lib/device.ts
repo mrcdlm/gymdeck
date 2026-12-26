@@ -24,3 +24,8 @@ export function deviceName(userAgent: string): string {
 export function formatTime(iso: string): string {
   return new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
+
+export function formatBytes(bytes: number): string {
+  const mb = bytes / 1024 / 1024
+  return `${mb.toLocaleString('de-DE', { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`
+}

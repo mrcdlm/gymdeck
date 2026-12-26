@@ -192,6 +192,12 @@ func (s *Store) DeleteUser(ctx context.Context, id string) error {
 		AND EXISTS (SELECT 1 FROM user WHERE is_admin = 1 AND id <> ?1)`, id))
 }
 
+// SetAdmin vergibt oder entzieht Admin-Rechte. Der letzte Admin behält sie immer.
+func (s *Store) SetAdmin(ctx context.Context, id string, admin bool) error {
+	return must(s.db.ExecContext(ctx, `UPDATE user SET is_admin = ?2 WHERE id = ?1
+		AND (?2 = 1 OR EXISTS (SELECT 1 FROM user WHERE is_admin = 1 AND id <> ?1))`, id, admin))
+}
+
 // SetPassword ändert das Passwort und beendet alle Sitzungen außer keepSession.
 func (s *Store) SetPassword(ctx context.Context, userID, hash, keepSession string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {

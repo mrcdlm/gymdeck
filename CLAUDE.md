@@ -154,6 +154,8 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
   Wartezeit steigt je Konto und je IP; ein Konto wird nie dauerhaft gesperrt.
 - **TOTP** optional, wird bei der Einrichtung empfohlen, mit Einmal-Wiederherstellungscodes.
 - **Erstes Konto:** nur mit Einrichtungscode aus dem Container-Log. Weitere Benutzer legt der Admin per Einmal-Link an.
+- **Verwaltung** (`/verwaltung`, nur Admins): Benutzer, Systemstatus, Backup. Eingriffe in fremde Konten verlangen das Passwort des Admins.
+  Für alle anderen antworten die Endpunkte mit 404.
 - **Passwort vergessen:** `gymdeck reset-password <benutzer>` im Container. Beendet alle Sitzungen und entfernt TOTP.
 - **Sitzungen** serverseitig, Token nur gehasht in der DB, 90 Tage gleitend, im UI einzeln beendbar.
   Cookie `__Host-gymdeck`: HttpOnly, Secure, SameSite=Lax.

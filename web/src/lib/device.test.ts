@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { deviceName } from './device'
+import { deviceName, formatBytes } from './device'
 
 it.each([
   ['Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile/15E148 Safari/604.1', 'iPhone · Safari'],
@@ -9,4 +9,9 @@ it.each([
   ['', 'Unbekanntes Gerät'],
 ])('erkennt %s', (userAgent, name) => {
   expect(deviceName(userAgent)).toBe(name)
+})
+
+it('schreibt Größen deutsch', () => {
+  expect(formatBytes(5.76 * 1024 * 1024)).toBe('5,8 MB')
+  expect(formatBytes(1234 * 1024 * 1024)).toBe('1.234 MB')
 })

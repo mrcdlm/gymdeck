@@ -52,7 +52,9 @@ func (a accounts) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/account/oidc/unlink", a.user(a.unlinkOIDC))
 
 	mux.HandleFunc("GET /api/users", a.admin(a.users))
-	mux.HandleFunc("DELETE /api/users/{id}", a.admin(a.deleteUser))
+	mux.HandleFunc("POST /api/users/{id}/delete", a.admin(a.deleteUser))
+	mux.HandleFunc("POST /api/users/{id}/reset", a.admin(a.resetUser))
+	mux.HandleFunc("POST /api/users/{id}/admin", a.admin(a.setAdmin))
 	mux.HandleFunc("POST /api/invites", a.admin(a.invite))
 }
 
@@ -301,7 +303,33 @@ func (a accounts) users(w http.ResponseWriter, r *http.Request, _ login) {
 }
 
 func (a accounts) deleteUser(w http.ResponseWriter, r *http.Request, l login) {
-	a.done(w, r, a.auth.DeleteUser(r.Context(), l.user, r.PathValue("id")))
+	var in struct{ Password string }
+	if readJSON(w, r, &in) {
+		a.done(w, r, a.auth.DeleteUser(r.Context(), l.user, in.Password, r.PathValue("id")))
+	}
+}
+
+func (a accounts) resetUser(w http.ResponseWriter, r *http.Request, l login) {
+	var in struct{ Password string }
+	if !readJSON(w, r, &in) {
+		return
+	}
+	fresh, err := a.auth.ResetUser(r.Context(), l.user, in.Password, r.PathValue("id"))
+	if err != nil {
+		a.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"password": fresh})
+}
+
+func (a accounts) setAdmin(w http.ResponseWriter, r *http.Request, l login) {
+	var in struct {
+		Password string
+		Admin    bool
+	}
+	if readJSON(w, r, &in) {
+		a.done(w, r, a.auth.SetAdmin(r.Context(), l.user, in.Password, r.PathValue("id"), in.Admin))
+	}
 }
 
 func (a accounts) invite(w http.ResponseWriter, r *http.Request, l login) {

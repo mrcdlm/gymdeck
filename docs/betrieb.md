@@ -80,7 +80,8 @@ Ohne `GYMDECK_SECRET_KEY` lässt sich der zweite Faktor nicht einrichten. Geht d
 oder nach `reset-password`.
 
 **Erstes Konto (ab Phase 1):** Der Einrichtungscode steht in `docker compose logs gymdeck`. Er gilt bis zum nächsten Neustart, dann
-erscheint ein neuer. Weitere Konten: Einstellungen → Benutzer → *Einladen*.
+erscheint ein neuer. Weitere Konten: Einstellungen → Verwaltung → *Einladen*.
+Dort lassen sich auch Konten zurücksetzen und löschen, Backups anlegen und der Zustand prüfen, z. B. ob `TRUSTED_PROXIES` stimmt.
 
 `/healthz` antwortet mit 200, wenn Server und Datenbank arbeiten, und verrät sonst nichts, auch keine Version.
 
@@ -182,7 +183,7 @@ Alles, was seit der Sicherung eingetragen wurde, geht dabei verloren. Vorher mö
 
 | Problem | Lösung |
 |---|---|
-| Passwort vergessen oder zweiter Faktor weg | `docker compose exec gymdeck /app/gymdeck reset-password <benutzer>` |
+| Passwort vergessen oder zweiter Faktor weg | Verwaltung → Benutzer → *Zugang zurücksetzen*. Beim einzigen Admin: `docker compose exec gymdeck /app/gymdeck reset-password <benutzer>` |
 | Pocket ID nicht erreichbar | mit Passwort anmelden; falls abgeschaltet, `PASSWORD_LOGIN` aus der `.env` nehmen und `docker compose up -d` |
 | Verdacht auf fremden Zugriff | NetBird-Service abschalten, dann Passwort zurücksetzen (beendet alle Sitzungen) und Datenquellen-Tokens neu erzeugen |
 | `permission denied` auf `/data` | Besitzer `10001` und `:Z` prüfen, `ausearch -m avc -ts recent` |

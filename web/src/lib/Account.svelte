@@ -2,8 +2,9 @@
   import { onMount } from 'svelte'
   import { message } from './api'
   import { deviceName, formatTime } from './device'
+  import { navigate } from './router.svelte'
   import { takePocketIdResult } from './pocketid'
-  import { authed, refresh, session, signOut, type User } from './session.svelte'
+  import { authed, refresh, session, signOut } from './session.svelte'
 
   interface Device {
     id: string
@@ -14,7 +15,6 @@
   }
 
   let devices = $state<Device[]>([])
-  let users = $state<User[]>([])
   const returned = takePocketIdResult()
   let error = $state(returned && !returned.ok ? returned.text : '')
   let notice = $state(returned?.ok ? returned.text : '')
@@ -28,10 +28,6 @@
     uri: '',
     recovery: [],
   })
-  let invite = $state('')
-  /** Konto, das beim zweiten Tippen gelöscht wird. */
-  let confirmDelete = $state('')
-
   const normal = (s: string) => s.normalize('NFC')
 
   /** Führt eine Aktion aus und zeigt Fehler oder Erfolg an einer Stelle. */
@@ -50,7 +46,6 @@
 
   async function load() {
     devices = await authed<Device[]>('GET', '/sessions')
-    if (session.user?.admin) users = await authed<User[]>('GET', '/users')
   }
   onMount(() => {
     load().catch((err: unknown) => (error = message(err)))
@@ -109,21 +104,6 @@
       await load()
     }, 'Alle anderen Geräte sind abgemeldet.')
 
-  const createInvite = () =>
-    run(async () => {
-      invite = location.origin + (await authed<{ path: string }>('POST', '/invites')).path
-    })
-  function removeUser(id: string) {
-    if (confirmDelete !== id) {
-      confirmDelete = id
-      return
-    }
-    confirmDelete = ''
-    void run(async () => {
-      await authed('DELETE', `/users/${id}`)
-      await load()
-    }, 'Konto gelöscht.')
-  }
 </script>
 
 <script lang="ts" module>
@@ -137,17 +117,17 @@
 <p class="error" role="alert">{error}</p>
 <p class="notice" role="status" aria-label="Meldung">{notice}</p>
 
-<section class="glass" aria-labelledby="konto">
+<section class="glass card" aria-labelledby="konto">
   <h2 id="konto">Konto</h2>
   <p>Angemeldet als <strong>{session.user?.name}</strong></p>
   <button onclick={() => run(signOut)} disabled={busy}>Abmelden</button>
 </section>
 
-<section class="glass" aria-labelledby="faktor">
+<section class="glass card" aria-labelledby="faktor">
   <h2 id="faktor">Zweiter Faktor</h2>
   {#if totp.recovery.length}
     <p>Bewahre diese Wiederherstellungscodes sicher auf. Jeder gilt einmal und sie werden <strong>nur jetzt</strong> angezeigt.</p>
-    <ul class="codes">
+    <ul class="rows codes mono">
       {#each totp.recovery as code (code)}<li>{code}</li>{/each}
     </ul>
     <button onclick={() => (totp.recovery = [])}>Ich habe sie gesichert</button>
@@ -160,7 +140,7 @@
   {:else if totp.secret}
     <p>Öffne den Link auf dem Gerät mit deiner Authenticator-App oder gib den Schlüssel dort von Hand ein.</p>
     <a class="button" href={totp.uri}>In Authenticator-App öffnen</a>
-    <p class="secret">{totp.secret.replace(/(.{4})(?=.)/g, '$1 ')}</p>
+    <p class="mono">{totp.secret.replace(/(.{4})(?=.)/g, '$1 ')}</p>
     <form onsubmit={confirmTotp}>
       <label>
         Code aus der App
@@ -180,7 +160,7 @@
 </section>
 
 {#if session.server.oidc}
-  <section class="glass" aria-labelledby="pocketid">
+  <section class="glass card" aria-labelledby="pocketid">
     <h2 id="pocketid">Pocket ID</h2>
     <p>{session.server.oidcLinked ? 'Verknüpft. Du kannst dich mit Pocket ID anmelden.' : 'Verknüpfe dein Konto, um dich mit Pocket ID anzumelden.'}</p>
     <form onsubmit={session.server.oidcLinked ? unlinkPocketId : linkPocketId}>
@@ -190,7 +170,7 @@
   </section>
 {/if}
 
-<section class="glass" aria-labelledby="passwort">
+<section class="glass card" aria-labelledby="passwort">
   <h2 id="passwort">Passwort ändern</h2>
   <form onsubmit={changePassword}>
     <input type="text" value={session.user?.name} autocomplete="username" hidden readonly />
@@ -205,9 +185,9 @@
   </form>
 </section>
 
-<section class="glass" aria-labelledby="geraete">
+<section class="glass card" aria-labelledby="geraete">
   <h2 id="geraete">Geräte</h2>
-  <ul>
+  <ul class="rows">
     {#each devices as d (d.id)}
       <li>
         <span>{deviceName(d.userAgent)}<small>{d.current ? 'Dieses Gerät' : `Zuletzt ${formatTime(d.lastSeenAt)}`} · {d.ip}</small></span>
@@ -219,66 +199,14 @@
 </section>
 
 {#if session.user?.admin}
-  <section class="glass" aria-labelledby="benutzer">
-    <h2 id="benutzer">Benutzer</h2>
-    <ul>
-      {#each users as u (u.id)}
-        <li>
-          <span>{u.name}<small>{u.admin ? 'Admin' : 'Benutzer'} · Zweiter Faktor {u.totp ? 'an' : 'aus'}</small></span>
-          {#if u.id !== session.user.id}
-            <button class={{ danger: confirmDelete === u.id }} onclick={() => removeUser(u.id)} disabled={busy}>
-              {confirmDelete === u.id ? 'Mit allen Daten löschen?' : 'Löschen'}
-            </button>
-          {/if}
-        </li>
-      {/each}
-    </ul>
-    {#if invite}
-      <label>Einladungslink, gilt einmal und 48 Stunden <input value={invite} readonly onfocus={(e) => e.currentTarget.select()} /></label>
-    {/if}
-    <button onclick={createInvite} disabled={busy}>Einladen</button>
+  <section class="glass card" aria-labelledby="verwaltung">
+    <h2 id="verwaltung">Verwaltung</h2>
+    <p>Benutzer, Systemstatus und Backup</p>
+    <a class="button" href="/verwaltung" onclick={navigate}>Öffnen</a>
   </section>
 {/if}
 
 <style>
-  section {
-    padding: 22px 24px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-  }
-  section > :global(form),
-  section > label,
-  ul {
-    width: 100%;
-  }
-  h2 {
-    font-size: 20px;
-    font-weight: 500;
-  }
-  ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 10px 0;
-  }
-  li + li {
-    border-top: 1px solid var(--glass-border);
-  }
-  li span {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  li small {
-    display: block;
-  }
   .codes {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
@@ -286,11 +214,5 @@
   .codes li {
     border: 0;
     padding: 4px 0;
-  }
-  .codes,
-  .secret {
-    font-family: ui-monospace, monospace;
-    overflow-wrap: anywhere;
-    user-select: all;
   }
 </style>

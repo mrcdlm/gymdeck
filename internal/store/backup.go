@@ -114,6 +114,37 @@ func (s *Store) prune(kind Kind) error {
 	return nil
 }
 
+// Stats beschreibt die Datenbank für die Verwaltung.
+type Stats struct {
+	Size       int64     // Bytes, mit WAL-Datei
+	LastBackup time.Time // leer, wenn es noch keines gibt
+	Backups    int
+}
+
+func (s *Store) Stats() (Stats, error) {
+	var out Stats
+	for _, suffix := range []string{"", "-wal"} {
+		info, err := os.Stat(filepath.Join(s.dir, dbName+suffix))
+		if err == nil {
+			out.Size += info.Size()
+		} else if !os.IsNotExist(err) {
+			return out, err
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(s.backupDir(), "gymdeck-*.db"))
+	if err != nil {
+		return out, err
+	}
+	out.Backups = len(files)
+	for _, f := range files {
+		name := strings.TrimPrefix(filepath.Base(f), "gymdeck-")
+		if t, err := time.ParseInLocation(stamp, name[:min(len(name), len(stamp))], time.Local); err == nil && t.After(out.LastBackup) {
+			out.LastBackup = t
+		}
+	}
+	return out, nil
+}
+
 // DailyDue meldet, ob das tägliche Backup für heute noch fehlt.
 // Fällig ist es ab 02:30 Uhr, ein verpasster Lauf wird tagsüber nachgeholt.
 func (s *Store) DailyDue(now time.Time) (bool, error) {

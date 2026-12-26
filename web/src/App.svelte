@@ -1,11 +1,15 @@
 <script lang="ts">
   import Account from './lib/Account.svelte'
+  import Admin from './lib/Admin.svelte'
   import Dock from './lib/Dock.svelte'
   import Login from './lib/Login.svelte'
   import { router } from './lib/router.svelte'
   import { refresh, session } from './lib/session.svelte'
+  import { adminView, start } from './lib/views'
 
   let online = $state(navigator.onLine)
+  // Der Server schützt die Verwaltung selbst. Hier geht es nur darum, keine leere Seite zu zeigen.
+  const view = $derived(router.view === adminView && !session.user?.admin ? start : router.view)
 
   void refresh()
 
@@ -17,7 +21,7 @@
 
 <svelte:window ononline={connected} onoffline={() => (online = false)} />
 <svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && void refresh()} />
-<svelte:head><title>{router.view.title} · gymdeck</title></svelte:head>
+<svelte:head><title>{view.title} · gymdeck</title></svelte:head>
 
 {#if session.phase === 'setup' || session.phase === 'login'}
   <Login />
@@ -32,13 +36,17 @@
 {:else if session.phase === 'app'}
   <main>
     <header>
-      <h1>{router.view.title}</h1>
+      <h1>{view.title}</h1>
       <p class="status" role="status">{online ? '' : 'Offline'}</p>
     </header>
-    <section class="glass">
-      <p>{router.view.text}</p>
-    </section>
-    {#if router.view.path === '/einstellungen'}<Account />{/if}
+    {#if view === adminView}
+      <Admin />
+    {:else}
+      <section class="glass">
+        <p>{view.text}</p>
+      </section>
+      {#if view.path === '/einstellungen'}<Account />{/if}
+    {/if}
   </main>
   <Dock />
 {/if}

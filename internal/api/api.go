@@ -11,15 +11,19 @@ import (
 	"time"
 
 	"github.com/mrcdlm/gymdeck/internal/auth"
+	"github.com/mrcdlm/gymdeck/internal/store"
 )
 
-// Checker prüft, ob die Datenbank antwortet.
-type Checker interface {
+// Database ist der Teil der Datenbank, den Healthcheck und Verwaltung brauchen.
+type Database interface {
 	Check(ctx context.Context) error
+	Stats() (store.Stats, error)
+	Backup(ctx context.Context, kind store.Kind) (string, error)
 }
 
 type Options struct {
-	DB             Checker
+	Version        string
+	DB             Database
 	Auth           *auth.Service
 	Frontend       fs.FS
 	TrustedProxies []netip.Prefix
@@ -32,7 +36,9 @@ const maxBody = 1 << 20
 func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz(o.DB, o.Log))
-	accounts{o.Auth, o.Log, o.TrustedProxies}.routes(mux)
+	acc := accounts{o.Auth, o.Log, o.TrustedProxies}
+	acc.routes(mux)
+	system{acc, o.DB, o.Version, time.Now()}.routes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Nicht gefunden")
 	})
@@ -49,7 +55,7 @@ func New(o Options) http.Handler {
 	return h
 }
 
-func healthz(db Checker, log *slog.Logger) http.HandlerFunc {
+func healthz(db Database, log *slog.Logger) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()

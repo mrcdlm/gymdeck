@@ -369,9 +369,10 @@ func TestInvites(t *testing.T) {
 	_, err = s.AcceptInvite(ctx, token, "Moritz", goodPassword, home)
 	wantErr(t, err, ErrInvite)
 
-	wantErr(t, s.DeleteUser(ctx, admin, admin.ID), ErrSelf)
+	wantErr(t, s.DeleteUser(ctx, admin, goodPassword, admin.ID), ErrSelf)
 	wantErr(t, s.db.DeleteUser(ctx, admin.ID), store.ErrNotFound) // letzter Admin
-	if err := s.DeleteUser(ctx, admin, u.ID); err != nil {
+	wantErr(t, s.DeleteUser(ctx, admin, "falsch-aber-lang", u.ID), ErrPassword)
+	if err := s.DeleteUser(ctx, admin, goodPassword, u.ID); err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.Login(ctx, "Max", goodPassword, "", home)
@@ -397,4 +398,45 @@ func TestResetPassword(t *testing.T) {
 	}
 	_, err = ResetPassword(ctx, s.db, "niemand")
 	wantErr(t, err, store.ErrNotFound)
+}
+
+func TestAdminActions(t *testing.T) {
+	s, _, admin := withAdmin(t)
+	ctx := t.Context()
+	token, _, _ := s.Invite(ctx, admin)
+	max, err := s.AcceptInvite(ctx, token, "Max", goodPassword, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, _ := s.StartSession(ctx, max.ID, "", home)
+
+	_, err = s.ResetUser(ctx, admin, "falsch-aber-lang", max.ID)
+	wantErr(t, err, ErrPassword)
+	_, err = s.ResetUser(ctx, admin, goodPassword, admin.ID)
+	wantErr(t, err, ErrSelf)
+	_, err = s.ResetUser(ctx, admin, goodPassword, "gibt-es-nicht")
+	wantErr(t, err, store.ErrNotFound)
+	fresh, err := s.ResetUser(ctx, admin, goodPassword, max.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, err := s.Authenticate(ctx, session, home); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("Geräte müssen abgemeldet sein")
+	}
+	_, err = s.Login(ctx, "Max", goodPassword, "", home)
+	wantErr(t, err, ErrCredentials)
+	if _, err = s.Login(ctx, "Max", fresh, "", home); err != nil {
+		t.Fatal(err)
+	}
+
+	wantErr(t, s.SetAdmin(ctx, admin, goodPassword, admin.ID, false), ErrSelf)
+	wantErr(t, s.db.SetAdmin(ctx, admin.ID, false), store.ErrNotFound) // letzter Admin
+	for _, value := range []bool{true, false} {
+		if err := s.SetAdmin(ctx, admin, goodPassword, max.ID, value); err != nil {
+			t.Fatal(err)
+		}
+		if u, _ := s.db.UserByID(ctx, max.ID); u.Admin != value {
+			t.Fatalf("Admin = %v, erwartet %v", u.Admin, value)
+		}
+	}
 }

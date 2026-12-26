@@ -6,6 +6,8 @@ test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: a
   const name = `Max-${info.project.name}-${info.retry}-${info.repeatEachIndex}`
 
   await admin.goto('/einstellungen')
+  await admin.getByRole('region', { name: 'Verwaltung' }).getByRole('link', { name: 'Öffnen' }).tap()
+  await expect(admin.getByRole('heading', { level: 1 })).toHaveText('Verwaltung')
   await admin.getByRole('button', { name: 'Einladen' }).tap()
   const link = await admin.getByLabel('Einladungslink').inputValue()
 
@@ -24,7 +26,10 @@ test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: a
 
   await page.goto('/einstellungen')
   await expect(page.getByRole('heading', { name: 'Geräte' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Benutzer' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Verwaltung' })).toHaveCount(0)
+  await page.goto('/verwaltung')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht')
+  await page.goto('/einstellungen')
 
   const factor = page.getByRole('region', { name: 'Zweiter Faktor' })
   await factor.getByLabel('Passwort').fill(password)
@@ -52,11 +57,22 @@ test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: a
   await page.getByRole('button', { name: 'Anmelden' }).tap()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen')
 
-  // Der Admin löscht das Konto, das andere Gerät ist damit abgemeldet.
+  // Zurücksetzen: Das neue Passwort gilt, der zweite Faktor ist weg.
   await admin.reload()
   const row = admin.getByRole('region', { name: 'Benutzer' }).getByRole('listitem').filter({ hasText: name })
-  await row.getByRole('button', { name: 'Löschen' }).tap()
-  await row.getByRole('button', { name: 'Mit allen Daten löschen?' }).tap()
+  await row.getByRole('button', { name: 'Verwalten' }).tap()
+  await row.getByLabel('Dein Passwort').fill(password)
+  await row.getByRole('button', { name: 'Ausführen' }).tap()
+  const fresh = await admin.getByRole('region', { name: 'Benutzer' }).locator('.mono').textContent()
+  await page.reload()
+  await login(page, name, fresh!)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen')
+
+  // Löschen: Das andere Gerät ist damit abgemeldet.
+  await row.getByRole('button', { name: 'Verwalten' }).tap()
+  await row.getByLabel('Aktion').selectOption('Konto löschen')
+  await row.getByLabel('Dein Passwort').fill(password)
+  await row.getByRole('button', { name: 'Endgültig löschen' }).tap()
   await expect(row).toHaveCount(0)
   await page.reload()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden')
@@ -65,16 +81,26 @@ test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: a
   await guest.close()
 })
 
+test('Verwaltung zeigt den Zustand und legt Backups an', async ({ page }) => {
+  await page.goto('/verwaltung')
+  await expect(page.getByRole('region', { name: 'Sicherheit' })).toContainText('Zweiter Faktorverfügbar')
+  // Der Testproxy ist als vertrauenswürdig eingetragen.
+  await expect(page.getByText('Achtung:')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Backup jetzt anlegen' }).tap()
+  await expect(page.getByRole('status', { name: 'Meldung' })).toHaveText('Backup angelegt.')
+  await expect(page.getByRole('region', { name: 'System' })).not.toContainText('noch keines')
+})
+
 test('Anmeldung und Konto passen aufs iPhone', async ({ page, browser }, info) => {
   const { storageState: _, ...options } = info.project.use
   const guest = await browser.newContext({ ...options, storageState: { cookies: [], origins: [] } })
-  for (const [p, path, heading] of [[await guest.newPage(), '/', 'Anmelden'], [page, '/einstellungen', 'Einstellungen']] as const) {
+  for (const [p, path, heading] of [[await guest.newPage(), '/', 'Anmelden'], [page, '/einstellungen', 'Einstellungen'], [page, '/verwaltung', 'Verwaltung']] as const) {
     for (const width of [320, 393]) {
       await p.setViewportSize({ width, height: 700 })
       await p.goto(path)
       await expect(p.getByRole('heading', { level: 1 })).toHaveText(heading)
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      for (const el of await p.locator('main button:visible, main input:visible').all()) {
+      for (const el of await p.locator('main button:visible, main input:visible, main select:visible, main a.button:visible').all()) {
         expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         // Unter 16 px zoomt iOS beim Antippen hinein.
         expect(await el.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)

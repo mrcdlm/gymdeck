@@ -127,7 +127,8 @@ small {
   font-size: 13px;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
@@ -191,4 +192,59 @@ p.notice {
   padding: 8px 14px;
   border-radius: 14px;
   background: rgb(14 18 36 / 0.72);
+}
+
+/* Karten mit Überschrift, Formularen und Listen (Einstellungen, Verwaltung). */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px 24px;
+}
+
+.card > form,
+.card > label,
+.rows {
+  width: 100%;
+}
+
+.card h2 {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.rows > li + li {
+  border-top: 1px solid var(--glass-border);
+}
+
+.rows > li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.rows small {
+  display: block;
+}
+
+.mono {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
 }

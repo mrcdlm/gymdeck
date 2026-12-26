@@ -41,7 +41,7 @@ func newApp(t *testing.T) *app {
 	if a.auth, err = auth.New(t.Context(), db, auth.Options{SecretKey: bytes.Repeat([]byte{7}, 32)}); err != nil {
 		t.Fatal(err)
 	}
-	a.h = New(Options{DB: db, Auth: a.auth, Frontend: files, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
+	a.h = New(Options{Version: "1.2.3", DB: db, Auth: a.auth, Frontend: files, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.1/32")}})
 	return a
 }
@@ -108,7 +108,10 @@ func TestAccountFlow(t *testing.T) {
 	guest.do("POST", "/api/invite/accept", `{"token":"`+token+`","name":"Max","password":"kurz"}`, 422)
 	guest.do("POST", "/api/invite/accept", `{"token":"`+token+`","name":"Max","password":"`+password+`"}`, 200)
 	guest.do("GET", "/api/users", "", 404)
-	guest.do("POST", "/api/invites", "", 404)
+	for _, path := range []string{"/api/invites", "/api/users/x/delete", "/api/users/x/reset", "/api/users/x/admin", "/api/admin/backup"} {
+		guest.do("POST", path, "{}", 404)
+	}
+	guest.do("GET", "/api/admin/system", "", 404)
 
 	// Fremde Sitzungen sind unsichtbar.
 	x, err := a.auth.Users(t.Context())
@@ -154,7 +157,8 @@ func TestEveryAccountEndpointNeedsLogin(t *testing.T) {
 	for _, e := range []string{
 		"POST /api/logout", "GET /api/sessions", "DELETE /api/sessions", "DELETE /api/sessions/x", "POST /api/account/password",
 		"POST /api/account/totp", "POST /api/account/totp/confirm", "POST /api/account/totp/disable", "POST /api/account/oidc", "POST /api/account/oidc/unlink",
-		"GET /api/users", "DELETE /api/users/x", "POST /api/invites",
+		"GET /api/users", "POST /api/users/x/delete", "POST /api/users/x/reset", "POST /api/users/x/admin", "POST /api/invites",
+		"GET /api/admin/system", "POST /api/admin/backup",
 	} {
 		method, path, _ := strings.Cut(e, " ")
 		(&device{app: a}).do(method, path, "{}", 401)
@@ -200,4 +204,29 @@ func TestCrossSiteIsRefused(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	d.do("GET", "/api/sessions", "", 200)
+}
+
+func TestSystem(t *testing.T) {
+	a := newApp(t)
+	d := a.setup()
+	before := d.do("GET", "/api/admin/system", "", 200)
+	if before["version"] != "1.2.3" || before["lastBackup"] != nil || before["databaseBytes"].(float64) <= 0 || before["yourIp"] != "192.0.2.1" ||
+		before["untrustedProxy"] != false {
+		t.Fatal(before)
+	}
+	for remote, want := range map[string]bool{"192.0.2.1:1": false, "203.0.113.9:1": true} {
+		r := httptest.NewRequest("GET", "/api/admin/system", nil)
+		r.RemoteAddr = remote
+		r.Header.Set("X-Forwarded-For", "198.51.100.7")
+		r.AddCookie(d.cookie)
+		w := httptest.NewRecorder()
+		a.h.ServeHTTP(w, r)
+		if got := strings.Contains(w.Body.String(), `"untrustedProxy":true`); got != want {
+			t.Errorf("%s: untrustedProxy = %v", remote, got)
+		}
+	}
+	d.do("POST", "/api/admin/backup", "", 204)
+	if after := d.do("GET", "/api/admin/system", "", 200); after["lastBackup"] == nil || after["backups"].(float64) != 1 {
+		t.Fatal(after)
+	}
 }

@@ -62,8 +62,11 @@ export const views: readonly View[] = [
   },
 ]
 
+/** Nur für Admins, erreichbar über die Einstellungen und nicht im Dock. */
+export const adminView: View = { path: '/verwaltung', label: 'Verwaltung', title: 'Verwaltung', text: '', icon: '' }
+
 /** Findet die Ansicht zu einem Pfad. Unbekanntes führt zur Übersicht. */
 export function match(path: string): View {
   const clean = path.replace(/\/+$/, '') || '/'
-  return views.find((v) => v.path === clean) ?? start
+  return [...views, adminView].find((v) => v.path === clean) ?? start
 }

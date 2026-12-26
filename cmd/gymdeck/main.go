@@ -102,7 +102,7 @@ func serve(ctx context.Context, cfg config.Config) error {
 	srv := &http.Server{
 		Addr: ":" + strconv.Itoa(cfg.Port),
 		Handler: api.New(api.Options{
-			DB: db, Auth: logins, Frontend: web.Dist(), TrustedProxies: cfg.TrustedProxies, Log: log,
+			Version: version, DB: db, Auth: logins, Frontend: web.Dist(), TrustedProxies: cfg.TrustedProxies, Log: log,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

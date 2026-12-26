@@ -12,11 +12,15 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/mrcdlm/gymdeck/internal/store"
 )
 
 type fakeDB struct{ err error }
 
-func (f fakeDB) Check(context.Context) error { return f.err }
+func (f fakeDB) Check(context.Context) error                        { return f.err }
+func (f fakeDB) Stats() (store.Stats, error)                        { return store.Stats{}, f.err }
+func (f fakeDB) Backup(context.Context, store.Kind) (string, error) { return "", f.err }
 
 var files = fstest.MapFS{
 	"index.html":           {Data: []byte("<!doctype html>start")},
@@ -24,7 +28,7 @@ var files = fstest.MapFS{
 	"manifest.webmanifest": {Data: []byte("{}")},
 }
 
-func handler(db Checker, log io.Writer) http.Handler {
+func handler(db Database, log io.Writer) http.Handler {
 	return New(Options{
 		DB: db, Frontend: files,
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.1/32")},
