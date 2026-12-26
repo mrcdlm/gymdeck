@@ -32,7 +32,7 @@ func service(t *testing.T) (*Service, *clock) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	s, err := New(t.Context(), db, key)
+	s, err := New(t.Context(), db, Options{SecretKey: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,8 +309,8 @@ func TestTOTPFlow(t *testing.T) {
 func TestSessions(t *testing.T) {
 	s, c, u := withAdmin(t)
 	ctx := t.Context()
-	one, _ := s.StartSession(ctx, u.ID, home)
-	two, _ := s.StartSession(ctx, u.ID, home)
+	one, _ := s.StartSession(ctx, u.ID, "", home)
+	two, _ := s.StartSession(ctx, u.ID, "", home)
 	x, got, renewed, err := s.Authenticate(ctx, one, home)
 	if err != nil || got.ID != u.ID || renewed {
 		t.Fatal(got, renewed, err)
@@ -331,7 +331,7 @@ func TestSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	two, _ = s.StartSession(ctx, u.ID, home)
+	two, _ = s.StartSession(ctx, u.ID, "", home)
 	wantErr(t, s.ChangePassword(ctx, u, x.ID, "falsch-aber-lang", "neues-langes-passwort"), ErrPassword)
 	if err := s.ChangePassword(ctx, u, x.ID, goodPassword, "neues-langes-passwort"); err != nil {
 		t.Fatal(err)
@@ -381,7 +381,7 @@ func TestInvites(t *testing.T) {
 func TestResetPassword(t *testing.T) {
 	s, _, u := withAdmin(t)
 	ctx := t.Context()
-	token, _ := s.StartSession(ctx, u.ID, home)
+	token, _ := s.StartSession(ctx, u.ID, "", home)
 	if _, _, err := s.StartTOTP(ctx, u, goodPassword); err != nil {
 		t.Fatal(err)
 	}

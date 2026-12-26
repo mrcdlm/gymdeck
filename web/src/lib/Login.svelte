@@ -1,5 +1,6 @@
 <script lang="ts">
   import { ApiError, message } from './api'
+  import { takePocketIdResult } from './pocketid'
   import { go } from './router.svelte'
   import { session, signIn } from './session.svelte'
 
@@ -15,7 +16,9 @@
   let code = $state('')
   let askCode = $state(false)
   let busy = $state(false)
-  let error = $state('')
+  let error = $state(takePocketIdResult()?.text ?? '')
+
+  const showPassword = $derived(mode !== 'login' || session.server.passwordLogin)
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
@@ -54,34 +57,39 @@
       <p>Du wurdest eingeladen. Wähle einen Benutzernamen und ein Passwort.</p>
     {/if}
 
-    <label>
-      Benutzername
-      <input bind:value={name} required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
-    </label>
-    <label>
-      Passwort
-      <input
-        type="password"
-        bind:value={password}
-        required
-        autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
-        minlength={mode === 'login' ? undefined : 12}
-      />
-      {#if mode !== 'login'}<small>Mindestens 12 Zeichen</small>{/if}
-    </label>
-    {#if mode !== 'login'}
-      <label>Passwort wiederholen <input type="password" bind:value={repeat} required autocomplete="new-password" /></label>
-    {/if}
-    {#if askCode && mode === 'login'}
+    {#if showPassword}
       <label>
-        Code aus der Authenticator-App
-        <input bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" {@attach focus} />
-        <small>Oder ein Wiederherstellungscode</small>
+        Benutzername
+        <input bind:value={name} required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
       </label>
+      <label>
+        Passwort
+        <input
+          type="password"
+          bind:value={password}
+          required
+          autocomplete={mode === 'login' ? 'current-password' : 'new-password'}
+          minlength={mode === 'login' ? undefined : 12}
+        />
+        {#if mode !== 'login'}<small>Mindestens 12 Zeichen</small>{/if}
+      </label>
+      {#if mode !== 'login'}
+        <label>Passwort wiederholen <input type="password" bind:value={repeat} required autocomplete="new-password" /></label>
+      {/if}
+      {#if askCode && mode === 'login'}
+        <label>
+          Code aus der Authenticator-App
+          <input bind:value={code} required autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" {@attach focus} />
+          <small>Oder ein Wiederherstellungscode</small>
+        </label>
+      {/if}
     {/if}
 
     <p class="error" role="alert">{error}</p>
-    <button class="primary" disabled={busy}>{busy ? 'Moment …' : title}</button>
+    {#if showPassword}<button class="primary" disabled={busy}>{busy ? 'Moment …' : title}</button>{/if}
+    {#if mode === 'login' && session.server.oidc}
+      <a class="button" href="/auth/login">Mit Pocket ID anmelden</a>
+    {/if}
   </form>
 </main>
 

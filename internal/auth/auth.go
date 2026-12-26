@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"regexp"
 	"runtime/debug"
@@ -63,20 +64,32 @@ type Client struct {
 }
 
 type Service struct {
-	db        *store.Store
-	box       *box // nil ohne GYMDECK_SECRET_KEY
-	throttle  *throttle
-	hashSlot  chan struct{} // nur eine Passwortprüfung gleichzeitig, jede braucht 32 MiB
-	dummyHash string
-	setupCode string // leer, sobald es ein Konto gibt
-	now       func() time.Time
+	db          *store.Store
+	box         *box        // nil ohne GYMDECK_SECRET_KEY
+	oidc        *oidcClient // nil = aus
+	passwordOff bool        // PASSWORD_LOGIN=false, siehe PasswordLogin
+	throttle    *throttle
+	hashSlot    chan struct{} // nur eine Passwortprüfung gleichzeitig, jede braucht 32 MiB
+	dummyHash   string
+	setupCode   string // leer, sobald es ein Konto gibt
+	now         func() time.Time
+}
+
+type Options struct {
+	SecretKey   []byte      // 32 Bytes oder leer
+	OIDC        *OIDCConfig // braucht SecretKey
+	PasswordOff bool
+	Log         *slog.Logger
 }
 
 // New bereitet die Anmeldung vor. Ohne Konto entsteht ein Einrichtungscode, siehe SetupCode.
-func New(ctx context.Context, db *store.Store, secretKey []byte) (*Service, error) {
-	b, err := newBox(secretKey)
+func New(ctx context.Context, db *store.Store, o Options) (*Service, error) {
+	b, err := newBox(o.SecretKey)
 	if err != nil {
 		return nil, err
+	}
+	if o.OIDC != nil && b == nil {
+		return nil, errors.New("OIDC braucht GYMDECK_SECRET_KEY")
 	}
 	hasUsers, err := db.HasUsers(ctx)
 	if err != nil {
@@ -84,7 +97,10 @@ func New(ctx context.Context, db *store.Store, secretKey []byte) (*Service, erro
 	}
 	s := &Service{
 		db: db, box: b, throttle: newThrottle(), hashSlot: make(chan struct{}, 1),
-		dummyHash: hashPassword(rand.Text()), now: time.Now,
+		dummyHash: hashPassword(rand.Text()), now: time.Now, passwordOff: o.PasswordOff,
+	}
+	if o.OIDC != nil {
+		s.oidc = newOIDC(*o.OIDC, o.Log)
 	}
 	debug.FreeOSMemory() // Speicher der Hash-Berechnung oben
 	if !hasUsers {
@@ -186,6 +202,11 @@ func (s *Service) slot(ctx context.Context) (release func(), err error) {
 
 // Login prüft Passwort und, falls eingerichtet, den zweiten Faktor. Die Sitzung startet der Aufrufer mit StartSession.
 func (s *Service) Login(ctx context.Context, name, password, code string, c Client) (store.User, error) {
+	if on, err := s.PasswordLogin(ctx); err != nil {
+		return store.User{}, err
+	} else if !on {
+		return store.User{}, ErrPasswordOff
+	}
 	name = strings.TrimSpace(name)
 	ip, account := ipKey(c), throttleKey{"name:" + strings.ToLower(name[:min(len(name), 64)]), limitAccount}
 	if wait := s.throttle.begin(s.now(), ip, account); wait > 0 {
@@ -256,10 +277,15 @@ func (s *Service) openTOTP(userID string, sealed []byte) ([]byte, error) {
 }
 
 // StartSession legt eine Sitzung an. Nur der Rückgabewert enthält das Token, gespeichert wird der Hash.
-func (s *Service) StartSession(ctx context.Context, userID string, c Client) (string, error) {
-	token, now := rand.Text(), s.now()
+// idToken stammt vom OIDC-Anbieter und ist sonst leer.
+func (s *Service) StartSession(ctx context.Context, userID, idToken string, c Client) (string, error) {
+	token, id, now := rand.Text(), newID(), s.now()
+	var sealed []byte
+	if idToken != "" {
+		sealed = s.box.seal("id-token:"+id, []byte(idToken))
+	}
 	return token, s.db.CreateSession(ctx, digest(token), store.Session{
-		ID: newID(), UserID: userID, CreatedAt: now, LastSeenAt: now, ExpiresAt: now.Add(SessionTTL),
+		IDToken: sealed, ID: id, UserID: userID, CreatedAt: now, LastSeenAt: now, ExpiresAt: now.Add(SessionTTL),
 		UserAgent: cut(c.UserAgent, maxUserAgent), IP: c.IP.String(),
 	})
 }

@@ -36,6 +36,9 @@ func (a accounts) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/login", a.login)
 	mux.HandleFunc("POST /api/invite/accept", a.acceptInvite)
 
+	mux.HandleFunc("GET /auth/login", a.oidcLogin)
+	mux.HandleFunc("GET /auth/callback", a.oidcCallback)
+
 	mux.HandleFunc("POST /api/logout", a.user(a.logout))
 	mux.HandleFunc("GET /api/sessions", a.user(a.sessions))
 	mux.HandleFunc("DELETE /api/sessions", a.user(a.endOtherSessions))
@@ -44,6 +47,9 @@ func (a accounts) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/account/totp", a.user(a.startTOTP))
 	mux.HandleFunc("POST /api/account/totp/confirm", a.user(a.confirmTOTP))
 	mux.HandleFunc("POST /api/account/totp/disable", a.user(a.disableTOTP))
+
+	mux.HandleFunc("POST /api/account/oidc", a.user(a.linkOIDC))
+	mux.HandleFunc("POST /api/account/oidc/unlink", a.user(a.unlinkOIDC))
 
 	mux.HandleFunc("GET /api/users", a.admin(a.users))
 	mux.HandleFunc("DELETE /api/users/{id}", a.admin(a.deleteUser))
@@ -113,14 +119,26 @@ func (a accounts) status(w http.ResponseWriter, r *http.Request) {
 	out := struct {
 		Setup         bool      `json:"setup"`
 		TOTPAvailable bool      `json:"totpAvailable"`
+		PasswordLogin bool      `json:"passwordLogin"`
+		OIDC          bool      `json:"oidc"`
+		OIDCLinked    bool      `json:"oidcLinked"`
 		User          *userJSON `json:"user"`
-	}{TOTPAvailable: a.auth.TOTPAvailable()}
+	}{TOTPAvailable: a.auth.TOTPAvailable(), OIDC: a.auth.OIDCEnabled()}
 
+	var err error
+	if out.PasswordLogin, err = a.auth.PasswordLogin(r.Context()); err != nil {
+		a.fail(w, r, err)
+		return
+	}
 	l, err := a.current(w, r)
 	switch {
 	case err == nil:
 		u := toUserJSON(l.user)
 		out.User = &u
+		if out.OIDCLinked, err = a.auth.OIDCLinked(r.Context(), l.user.ID); err != nil {
+			a.fail(w, r, err)
+			return
+		}
 	case errors.Is(err, store.ErrNotFound):
 		if out.Setup, err = a.auth.SetupNeeded(r.Context()); err != nil {
 			a.fail(w, r, err)
@@ -169,10 +187,17 @@ func (a accounts) signIn(w http.ResponseWriter, r *http.Request, u store.User, e
 		a.fail(w, r, err)
 		return
 	}
-	token, err := a.auth.StartSession(r.Context(), u.ID, a.client(r))
-	if err != nil {
+	if err := a.startSession(w, r, u, ""); err != nil {
 		a.fail(w, r, err)
 		return
+	}
+	writeJSON(w, http.StatusOK, toUserJSON(u))
+}
+
+func (a accounts) startSession(w http.ResponseWriter, r *http.Request, u store.User, idToken string) error {
+	token, err := a.auth.StartSession(r.Context(), u.ID, idToken, a.client(r))
+	if err != nil {
+		return err
 	}
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		if err := a.auth.EndSessionByToken(r.Context(), c.Value); err != nil {
@@ -180,7 +205,7 @@ func (a accounts) signIn(w http.ResponseWriter, r *http.Request, u store.User, e
 		}
 	}
 	setCookie(w, token, int(auth.SessionTTL/time.Second))
-	writeJSON(w, http.StatusOK, toUserJSON(u))
+	return nil
 }
 
 func (a accounts) logout(w http.ResponseWriter, r *http.Request, l login) {
@@ -189,7 +214,8 @@ func (a accounts) logout(w http.ResponseWriter, r *http.Request, l login) {
 		return
 	}
 	setCookie(w, "", -1)
-	noContent(w)
+	// Nach einer Anmeldung über OIDC meldet der Browser sich auch dort ab.
+	writeJSON(w, http.StatusOK, map[string]string{"redirect": a.auth.LogoutURL(r.Context(), l.session)})
 }
 
 func (a accounts) sessions(w http.ResponseWriter, r *http.Request, l login) {
@@ -318,6 +344,8 @@ var statusOf = []struct {
 	{auth.ErrTOTPActive, http.StatusConflict},
 	{auth.ErrTOTPPending, http.StatusConflict},
 	{auth.ErrSelf, http.StatusConflict},
+	{auth.ErrOIDCOff, http.StatusConflict},
+	{auth.ErrPasswordOff, http.StatusForbidden},
 	{auth.ErrBusy, http.StatusServiceUnavailable},
 }
 

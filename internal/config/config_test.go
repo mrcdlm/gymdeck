@@ -1,6 +1,7 @@
 package config
 
 import (
+	"maps"
 	"net/netip"
 	"strings"
 	"testing"
@@ -52,6 +53,27 @@ func TestSecretKey(t *testing.T) {
 	for _, bad := range []string{"geheimer-wert", "QUJD"} {
 		if _, err := load(env(map[string]string{"GYMDECK_SECRET_KEY": bad})); err == nil || strings.Contains(err.Error(), bad) {
 			t.Errorf("Fehler ohne den Wert erwartet, bekommen %v", err)
+		}
+	}
+}
+
+func TestOIDC(t *testing.T) {
+	full := map[string]string{
+		"GYMDECK_BASE_URL": "https://gymdeck.example.org/", "GYMDECK_SECRET_KEY": strings.Repeat("A", 43) + "=",
+		"OIDC_ISSUER": "https://id.example.org", "OIDC_CLIENT_ID": "gymdeck", "OIDC_CLIENT_SECRET": "erfunden", "PASSWORD_LOGIN": "false",
+	}
+	c, err := load(env(full))
+	if err != nil || c.OIDC == nil || c.BaseURL != "https://gymdeck.example.org" || c.PasswordLogin || c.OIDC.RequirePQ {
+		t.Fatalf("%+v %v", c, err)
+	}
+	for k, v := range map[string]string{
+		"OIDC_CLIENT_SECRET": "", "GYMDECK_SECRET_KEY": "", "OIDC_ISSUER": "http://id.example.org", "PASSWORD_LOGIN": "nein",
+		"GYMDECK_BASE_URL": "https://gymdeck.example.org/pfad",
+	} {
+		bad := maps.Clone(full)
+		bad[k] = v
+		if _, err := load(env(bad)); err == nil {
+			t.Errorf("%s=%q: Fehler erwartet", k, v)
 		}
 	}
 }

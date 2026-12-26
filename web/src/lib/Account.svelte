@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { message } from './api'
   import { deviceName, formatTime } from './device'
+  import { takePocketIdResult } from './pocketid'
   import { authed, refresh, session, signOut, type User } from './session.svelte'
 
   interface Device {
@@ -14,8 +15,9 @@
 
   let devices = $state<Device[]>([])
   let users = $state<User[]>([])
-  let error = $state('')
-  let notice = $state('')
+  const returned = takePocketIdResult()
+  let error = $state(returned && !returned.ok ? returned.text : '')
+  let notice = $state(returned?.ok ? returned.text : '')
   let busy = $state(false)
 
   let password = $state({ current: '', next: '', repeat: '' })
@@ -50,7 +52,9 @@
     devices = await authed<Device[]>('GET', '/sessions')
     if (session.user?.admin) users = await authed<User[]>('GET', '/users')
   }
-  onMount(() => run(load))
+  onMount(() => {
+    load().catch((err: unknown) => (error = message(err)))
+  })
 
   function submit(action: () => Promise<unknown>, done = '') {
     return (event: SubmitEvent) => {
@@ -82,6 +86,17 @@
     totp = { password: '', code: '', secret: '', uri: '', recovery: [] }
     await refresh()
   }, 'Der zweite Faktor ist ausgeschaltet.')
+
+  let pocketPassword = $state('')
+  const linkPocketId = submit(async () => {
+    const r = await authed<{ redirect: string }>('POST', '/account/oidc', { password: normal(pocketPassword) })
+    location.assign(r.redirect)
+  })
+  const unlinkPocketId = submit(async () => {
+    await authed('POST', '/account/oidc/unlink', { password: normal(pocketPassword) })
+    pocketPassword = ''
+    await refresh()
+  }, 'Die Verknüpfung mit Pocket ID ist entfernt.')
 
   const endDevice = (id: string) =>
     run(async () => {
@@ -153,7 +168,7 @@
       </label>
       <button class="primary" disabled={busy}>Einschalten</button>
     </form>
-  {:else if session.totpAvailable}
+  {:else if session.server.totpAvailable}
     <p>Empfohlen: Schützt dein Konto auch dann, wenn jemand dein Passwort kennt.</p>
     <form onsubmit={startTotp}>
       <label>Passwort <input type="password" bind:value={totp.password} required autocomplete="current-password" /></label>
@@ -163,6 +178,17 @@
     <p>Nicht verfügbar: Auf dem Server fehlt <code>GYMDECK_SECRET_KEY</code>.</p>
   {/if}
 </section>
+
+{#if session.server.oidc}
+  <section class="glass" aria-labelledby="pocketid">
+    <h2 id="pocketid">Pocket ID</h2>
+    <p>{session.server.oidcLinked ? 'Verknüpft. Du kannst dich mit Pocket ID anmelden.' : 'Verknüpfe dein Konto, um dich mit Pocket ID anzumelden.'}</p>
+    <form onsubmit={session.server.oidcLinked ? unlinkPocketId : linkPocketId}>
+      <label>Passwort <input type="password" bind:value={pocketPassword} required autocomplete="current-password" /></label>
+      <button disabled={busy}>{session.server.oidcLinked ? 'Verknüpfung entfernen' : 'Pocket ID verknüpfen'}</button>
+    </form>
+  </section>
+{/if}
 
 <section class="glass" aria-labelledby="passwort">
   <h2 id="passwort">Passwort ändern</h2>

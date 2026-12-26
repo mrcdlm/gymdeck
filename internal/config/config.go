@@ -21,12 +21,22 @@ type Config struct {
 	PingURL string
 	// SecretKey verschlüsselt Geheimnisse in der Datenbank (AES-256), leer = kein zweiter Faktor möglich.
 	SecretKey []byte
+	// BaseURL ist die öffentliche Adresse, z. B. https://gymdeck.example.org. Nötig für OIDC.
+	BaseURL string
+	OIDC    *OIDC // nil = aus
+	// PasswordLogin ist nur zusammen mit OIDC abschaltbar.
+	PasswordLogin bool
+}
+
+type OIDC struct {
+	Issuer, ClientID, ClientSecret string
+	RequirePQ                      bool
 }
 
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
-	c := Config{DataDir: "/data", Port: 8080, LogLevel: slog.LevelInfo}
+	c := Config{DataDir: "/data", Port: 8080, LogLevel: slog.LevelInfo, PasswordLogin: true}
 
 	if v := getenv("DATA_DIR"); v != "" {
 		c.DataDir = v
@@ -70,7 +80,54 @@ func load(getenv func(string) string) (Config, error) {
 		}
 		c.SecretKey = key
 	}
-	return c, nil
+	return c, c.loadOIDC(getenv)
+}
+
+func (c *Config) loadOIDC(getenv func(string) string) error {
+	if v := getenv("GYMDECK_BASE_URL"); v != "" {
+		if !isOrigin(v) {
+			return fmt.Errorf("GYMDECK_BASE_URL: %q muss wie https://gymdeck.example.org aussehen", v)
+		}
+		c.BaseURL = strings.TrimSuffix(v, "/")
+	}
+	o := OIDC{Issuer: getenv("OIDC_ISSUER"), ClientID: getenv("OIDC_CLIENT_ID"), ClientSecret: getenv("OIDC_CLIENT_SECRET")}
+	var err error
+	if o.RequirePQ, err = boolean(getenv, "OIDC_REQUIRE_PQ", false); err != nil {
+		return err
+	}
+	if c.PasswordLogin, err = boolean(getenv, "PASSWORD_LOGIN", true); err != nil {
+		return err
+	}
+	switch {
+	case o.Issuer == "" && o.ClientID == "" && o.ClientSecret == "":
+		return nil
+	case o.Issuer == "" || o.ClientID == "" || o.ClientSecret == "":
+		return fmt.Errorf("OIDC_ISSUER, OIDC_CLIENT_ID und OIDC_CLIENT_SECRET gehören zusammen, eines davon fehlt")
+	case c.BaseURL == "" || c.SecretKey == nil:
+		return fmt.Errorf("OIDC braucht GYMDECK_BASE_URL und GYMDECK_SECRET_KEY")
+	}
+	if u, err := url.Parse(o.Issuer); err != nil || u.Scheme != "https" || u.Host == "" {
+		return fmt.Errorf("OIDC_ISSUER: %q ist keine https-Adresse", o.Issuer)
+	}
+	c.OIDC = &o
+	return nil
+}
+
+// isOrigin: nur https und Host, ohne Pfad oder Parameter.
+func isOrigin(v string) bool {
+	u, err := url.Parse(v)
+	return err == nil && u.Scheme == "https" && u.Host != "" && strings.TrimSuffix(v, "/") == "https://"+u.Host
+}
+
+func boolean(getenv func(string) string, key string, standard bool) (bool, error) {
+	switch v := getenv(key); v {
+	case "":
+		return standard, nil
+	case "true", "false":
+		return v == "true", nil
+	default:
+		return standard, fmt.Errorf("%s: %q ist weder true noch false", key, v)
+	}
 }
 
 func parsePrefix(s string) (netip.Prefix, error) {

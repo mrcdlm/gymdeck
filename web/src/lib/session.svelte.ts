@@ -10,6 +10,9 @@ export interface User {
 interface Status {
   setup: boolean
   totpAvailable: boolean
+  passwordLogin: boolean
+  oidc: boolean
+  oidcLinked: boolean
   user: User | null
 }
 
@@ -39,7 +42,7 @@ function remember(user: User | null) {
 const known = remembered()
 let user = $state<User | null>(known)
 let phase = $state<Phase>(known ? 'app' : 'loading')
-let totpAvailable = $state(false)
+let server = $state<Omit<Status, 'user' | 'setup'>>({ totpAvailable: false, passwordLogin: true, oidc: false, oidcLinked: false })
 
 export const session = {
   get user() {
@@ -48,8 +51,9 @@ export const session = {
   get phase() {
     return phase
   },
-  get totpAvailable() {
-    return totpAvailable
+  /** Was der Server anbietet, laut letzter Antwort. */
+  get server() {
+    return server
   },
 }
 
@@ -57,7 +61,7 @@ export const session = {
 export async function refresh() {
   try {
     const status = await api<Status>('GET', '/status')
-    totpAvailable = status.totpAvailable
+    server = status
     user = status.user
     remember(user)
     phase = user ? 'app' : status.setup ? 'setup' : 'login'
@@ -74,7 +78,12 @@ export async function signIn(path: '/setup' | '/login' | '/invite/accept', body:
 
 export async function signOut() {
   try {
-    await api('POST', '/logout')
+    const { redirect } = await api<{ redirect: string }>('POST', '/logout')
+    if (redirect) {
+      remember(null)
+      location.assign(redirect)
+      return
+    }
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 401)) throw err
   }

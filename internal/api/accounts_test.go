@@ -38,7 +38,7 @@ func newApp(t *testing.T) *app {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	a := &app{t: t}
-	if a.auth, err = auth.New(t.Context(), db, bytes.Repeat([]byte{7}, 32)); err != nil {
+	if a.auth, err = auth.New(t.Context(), db, auth.Options{SecretKey: bytes.Repeat([]byte{7}, 32)}); err != nil {
 		t.Fatal(err)
 	}
 	a.h = New(Options{DB: db, Auth: a.auth, Frontend: files, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
@@ -123,7 +123,7 @@ func TestAccountFlow(t *testing.T) {
 	admin.do("GET", "/api/sessions", "", 200)
 
 	old := *guest
-	guest.do("POST", "/api/logout", "", 204)
+	guest.do("POST", "/api/logout", "", 200)
 	if guest.cookie != nil {
 		t.Fatal("Cookie muss weg sein")
 	}
@@ -153,7 +153,7 @@ func TestEveryAccountEndpointNeedsLogin(t *testing.T) {
 	a.setup()
 	for _, e := range []string{
 		"POST /api/logout", "GET /api/sessions", "DELETE /api/sessions", "DELETE /api/sessions/x", "POST /api/account/password",
-		"POST /api/account/totp", "POST /api/account/totp/confirm", "POST /api/account/totp/disable",
+		"POST /api/account/totp", "POST /api/account/totp/confirm", "POST /api/account/totp/disable", "POST /api/account/oidc", "POST /api/account/oidc/unlink",
 		"GET /api/users", "DELETE /api/users/x", "POST /api/invites",
 	} {
 		method, path, _ := strings.Cut(e, " ")

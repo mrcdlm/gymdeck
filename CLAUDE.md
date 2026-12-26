@@ -11,7 +11,7 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 **Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
-Passwort, TOTP, Sitzungen und Einladungen sind gebaut, es fehlen OIDC, der Test am iPhone und das Sicherheits-Review.
+Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut. Es fehlen der Test am iPhone und das Sicherheits-Review.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -47,6 +47,7 @@ Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Ar
 /internal/ingest      Datenquellen: healthautoexport, später garmin
 /internal/transfer    Import und Export
 /internal/api         HTTP-Handler, Middleware
+/internal/fakeidp     nachgebauter OIDC-Anbieter, nur für Tests
 /web                  Svelte-Frontend
 /e2e                  Playwright
 /deploy               docker-compose.yml, .env.example, Update-Skript mit systemd-Timer
@@ -162,6 +163,7 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
   - Authorization Code mit PKCE S256, `state`, `nonce`, Prüfung von `iss` und ID-Token
   - Verknüpfen nur aus einer angemeldeten Sitzung, **nie automatisch über die E-Mail**. Unbekannte OIDC-Benutzer werden abgewiesen
   - Logout beendet die eigene Sitzung und leitet zum `end_session_endpoint` mit `id_token_hint`
+  - Nach der Anmeldung über OIDC fragt gymdeck kein TOTP ab, den zweiten Faktor übernimmt der Anbieter (Passkey)
   - `PASSWORD_LOGIN=false` schaltet das Passwort-Login ab, nur wirksam bei verknüpftem Admin
 - **iOS-Risiko bei OIDC:** Installierte Web-Apps verlieren beim Wechsel zur Login-Domain teils das Cookie. Am echten iPhone testen.
   Falls nötig: Die Login-Seite zeigt einen kurzlebigen Einmalcode, den man **in der App eintippt**. Niemals die App nur

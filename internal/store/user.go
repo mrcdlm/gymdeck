@@ -31,6 +31,7 @@ type Session struct {
 	ExpiresAt  time.Time
 	UserAgent  string
 	IP         string
+	IDToken    []byte // verschlüsselt, nur nach Anmeldung über OIDC
 }
 
 const userColumns = `u.id, u.name, u.is_admin, u.password_hash, u.totp_secret, u.totp_pending, u.created_at`
@@ -55,10 +56,10 @@ func (u *User) fields() []any {
 }
 
 func (x *Session) fields() []any {
-	return []any{&x.ID, &x.UserID, timeScan{&x.CreatedAt}, timeScan{&x.LastSeenAt}, timeScan{&x.ExpiresAt}, &x.UserAgent, &x.IP}
+	return []any{&x.ID, &x.UserID, timeScan{&x.CreatedAt}, timeScan{&x.LastSeenAt}, timeScan{&x.ExpiresAt}, &x.UserAgent, &x.IP, &x.IDToken}
 }
 
-const sessionColumns = `s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at, s.user_agent, s.ip`
+const sessionColumns = `s.id, s.user_id, s.created_at, s.last_seen_at, s.expires_at, s.user_agent, s.ip, s.id_token`
 
 func notFound(err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
@@ -271,8 +272,8 @@ func (s *Store) CreateSession(ctx context.Context, tokenHash []byte, x Session) 
 		if _, err := tx.ExecContext(ctx, `DELETE FROM session WHERE expires_at <= ?`, stampUTC(x.CreatedAt)); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO session (id, token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, x.ID, tokenHash, x.UserID, stampUTC(x.CreatedAt), stampUTC(x.LastSeenAt), stampUTC(x.ExpiresAt), x.UserAgent, x.IP)
+		_, err := tx.ExecContext(ctx, `INSERT INTO session (id, token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip, id_token)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, x.ID, tokenHash, x.UserID, stampUTC(x.CreatedAt), stampUTC(x.LastSeenAt), stampUTC(x.ExpiresAt), x.UserAgent, x.IP, x.IDToken)
 		return err
 	})
 }

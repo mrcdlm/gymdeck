@@ -81,7 +81,14 @@ func serve(ctx context.Context, cfg config.Config) error {
 	}
 	defer func() { _ = db.Close() }()
 
-	logins, err := auth.New(ctx, db, cfg.SecretKey)
+	options := auth.Options{SecretKey: cfg.SecretKey, PasswordOff: !cfg.PasswordLogin, Log: log}
+	if o := cfg.OIDC; o != nil {
+		options.OIDC = &auth.OIDCConfig{
+			Issuer: o.Issuer, ClientID: o.ClientID, ClientSecret: o.ClientSecret, RequirePQ: o.RequirePQ,
+			RedirectURL: cfg.BaseURL + "/auth/callback", LogoutURL: cfg.BaseURL + "/",
+		}
+	}
+	logins, err := auth.New(ctx, db, options)
 	if err != nil {
 		return err
 	}

@@ -124,7 +124,7 @@ In `https://id.netvrkit.de` als Admin einen OIDC-Client anlegen:
 Die URLs müssen exakt stimmen, auch der Schrägstrich am Ende. Das Secret wird nur einmal angezeigt.
 
 1. In der `.env`: `OIDC_ISSUER=https://id.netvrkit.de`, Client-ID und Secret eintragen, `docker compose up -d`.
-2. In gymdeck mit Passwort anmelden → Einstellungen → **„Pocket ID verknüpfen“**.
+2. In gymdeck mit Passwort anmelden → Einstellungen → **„Pocket ID verknüpfen“**. Vorher weist gymdeck Pocket-ID-Konten ab.
 3. Am iPhone in der installierten App testen. Erst dann, falls gewünscht, `PASSWORD_LOGIN=false`.
 
 gymdeck fragt nur die Scopes `openid profile` an. Zugeordnet wird über Issuer und `sub`, nie über die E-Mail.
