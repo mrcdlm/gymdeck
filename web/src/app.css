@@ -1,0 +1,107 @@
+/* Nur der lateinische Teil der Schrift: reicht für Deutsch und hält den Offline-Speicher klein. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  --text: #fff;
+  --text-soft: rgb(255 255 255 / 0.82);
+  --glass: rgb(14 18 36 / 0.52);
+  --glass-solid: #1a2140;
+  --glass-border: rgb(255 255 255 / 0.16);
+  --accent: #a9c8ff;
+  --accent-2: #d7b4ff;
+  --gym: #b5a4ff;
+  --cardio: #7ee0b0;
+  --hint: #ffd28a;
+  --heat-0: #8a91a3;
+  --heat-1: #f5c451;
+  --heat-2: #f08a3c;
+  --heat-3: #e8505b;
+  --radius: 24px;
+  --gap: 16px;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  background: #121f30;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  color: var(--text);
+  font: 400 16px/1.45 'Inter Variable', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Eigene Ebene statt background-attachment: fixed, das iOS nicht unterstützt. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 60% 22% at 62% 58%, rgb(255 214 150 / 0.85), rgb(255 214 150 / 0) 70%),
+    linear-gradient(
+      180deg,
+      #16224a 0%,
+      #2c3f73 22%,
+      #5d6a9c 38%,
+      #b48aa0 50%,
+      #eaa77a 57%,
+      #f6cf92 60.5%,
+      #476c86 61%,
+      #2e4d66 72%,
+      #1b3046 86%,
+      #121f30 100%
+    );
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  backdrop-filter: blur(20px) saturate(140%);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--glass-solid);
+  }
+  .glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1,0 +1,67 @@
+// Package api stellt die HTTP-Schnittstelle und das Frontend bereit.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"time"
+)
+
+// Checker prüft, ob die Datenbank antwortet.
+type Checker interface {
+	Check(ctx context.Context) error
+}
+
+type Options struct {
+	DB             Checker
+	Frontend       fs.FS
+	TrustedProxies []netip.Prefix
+	Log            *slog.Logger
+}
+
+// maxBody gilt für alle Anfragen. Endpunkte mit großen Lieferungen heben die Grenze später gezielt an.
+const maxBody = 1 << 20
+
+func New(o Options) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", healthz(o.DB, o.Log))
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusNotFound, "Nicht gefunden")
+	})
+	mux.Handle("/", frontend(o.Frontend))
+
+	// Schutz vor CSRF: Schreibende Anfragen fremder Webseiten werden abgewiesen.
+	csrf := http.NewCrossOriginProtection()
+
+	var h http.Handler = csrf.Handler(mux)
+	h = http.MaxBytesHandler(h, maxBody)
+	h = recoverPanics(o.Log, h)
+	h = securityHeaders(h)
+	h = accessLog(o.Log, o.TrustedProxies, h)
+	return h
+}
+
+func healthz(db Checker, log *slog.Logger) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		w.Header().Set("Cache-Control", "no-store")
+		if err := db.Check(ctx); err != nil {
+			log.Error("Healthcheck: Datenbank antwortet nicht", "err", err)
+			http.Error(w, "fehler", http.StatusServiceUnavailable)
+			return
+		}
+		_, _ = w.Write([]byte("ok\n"))
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": msg})
+}

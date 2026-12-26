@@ -1,0 +1,24 @@
+import { match } from './views'
+
+let path = $state(location.pathname)
+
+addEventListener('popstate', () => {
+  path = location.pathname
+})
+
+export const router = {
+  get view() {
+    return match(path)
+  },
+}
+
+/** Klick auf einen Link der App: ohne Neuladen wechseln. Neuer Tab usw. bleibt dem Browser überlassen. */
+export function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  const target = event.currentTarget.pathname
+  if (target === path) return
+  history.pushState(null, '', target)
+  path = target
+  scrollTo(0, 0)
+}
