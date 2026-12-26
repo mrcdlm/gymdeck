@@ -18,6 +18,7 @@ git fetch -q --tags origin
 last=$(git tag -l 'v*' | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -1 || true)
 [ -n "$last" ] || die "Es gibt noch keine Version. Die erste von Hand taggen."
 next="${last%.*}.$((${last##*.} + 1))"
+bash scripts/check-release.sh "$next" HEAD
 
 step "Pakete aktualisieren (bisher $last, neu wäre $next)"
 undo() { git checkout -q -- go.mod go.sum web e2e; echo "Änderungen zurückgenommen."; }
@@ -27,6 +28,9 @@ latest=$(curl -fsS --max-time 20 'https://go.dev/dl/?mode=json' | grep -oE "\"ve
 [ -n "$latest" ] || die "Go $minor bekommt keine Updates mehr. Zuerst auf eine neue Go-Version umsteigen."
 go mod edit -toolchain="$latest"
 go get -u=patch ./...
+# modernc.org/sqlite läuft nur mit genau der libc-Version aus seiner eigenen go.mod zuverlässig.
+sqlite=$(go list -m -f '{{.Path}}@{{.Version}}' modernc.org/sqlite)
+go get "$(go mod graph | sed -n "s|^$sqlite \(modernc.org/libc@.*\)|\1|p")"
 go mod tidy
 npm --prefix web update --no-audit
 npm --prefix e2e update --no-audit
@@ -47,7 +51,6 @@ go vet ./...
 go test ./...
 bash deploy/update_test.sh
 bash scripts/audit.sh || die "Es bleiben bekannte Lücken, siehe oben. Dafür braucht es ein größeres Update."
-bash scripts/check-release.sh "$next" HEAD
 
 step "Seit $last enthalten"
 git log --oneline "$last..HEAD"
