@@ -464,6 +464,17 @@ func (s *Service) ResetUser(ctx context.Context, admin store.User, password, id 
 	return fresh, s.db.ResetLogin(ctx, id, hash, unlink)
 }
 
+// CreateToken legt einen Schlüssel für eine Datenquelle an. Lesbar ist er nur jetzt.
+func (s *Service) CreateToken(ctx context.Context, userID, name, source string) (string, error) {
+	token := "gymdeck_" + rand.Text()
+	return token, s.db.CreateToken(ctx, digest(token), store.Token{ID: NewID(), UserID: userID, Name: name, Source: source, CreatedAt: s.now()})
+}
+
+// Token findet einen Schlüssel. Er ist zufällig und lang genug, deshalb braucht es keine Bremse gegen Ausprobieren.
+func (s *Service) Token(ctx context.Context, token string) (store.Token, error) {
+	return s.db.TokenByHash(ctx, digest(token))
+}
+
 func randomPassword() string { return strings.ToLower(group(rand.Text()[:20])) }
 
 // ipKey fasst IPv6 je /64 zusammen, denn so viele Adressen hat jeder Anschluss.

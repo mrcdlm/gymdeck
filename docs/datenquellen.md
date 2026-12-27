@@ -6,24 +6,24 @@
 |---|---|---|
 | Von Hand | Web-App | 2 und 4 |
 | Alte Daten seit 08.12.2026 | Import (JSON oder CSV) | 3 |
-| Apple Health | Export aus der App Health, später dazu ein Kurzbefehl | 4 |
+| Apple Health, nur Ausdauer | Kurzbefehl über die Schnittstelle, dazu der Export aus der App Health | 4 |
 | Garmin über Apple Health | Garmin Connect schreibt in Apple Health, weiter wie oben | 4, ohne eigenen Code |
 | Garmin direkt | gymdeck ruft die Garmin Personal API ab | 6 |
 
 ## Gemeinsames Modell
-Alle Quellen schreiben in dieselben Tabellen. Eine neue Quelle ist nur ein weiterer Übersetzer in `/internal/ingest`.
+Alle Quellen schreiben in dieselben Tabellen. Was von selbst sendet, nutzt die Schnittstelle in `/internal/ingest`.
 
 - **Ausdauer:** Art (Laufen, Laufband, Rad, Schwimmen, sonstige), Beginn, Dauer, Strecke, Ø Puls, max. Puls. Tempo wird berechnet.
 - **Körpergewicht:** ein Wert pro Tag und Quelle. Von Hand eingetragene Werte haben Vorrang.
-- **Tageswerte:** Ruhepuls, HRV, Schlaf (gesamt und Phasen).
-- **Rohdaten:** Jede Lieferung bleibt komprimiert gespeichert. Ist ein Übersetzer fehlerhaft, lässt sich alles neu einlesen.
+- Ruhepuls, HRV, Schlaf und Ernährung sind nicht geplant.
 
 **Regel gegen Dubletten**
-1. Gleiche Quelle und gleiche `source_id`: vorhandenen Eintrag aktualisieren.
-2. Verschiedene Quellen, gleiche Art und mindestens 50 % zeitliche Überschneidung: ein Workout. Angezeigt wird nach Vorrang
-   von Hand → Garmin → Apple Health, der andere Eintrag bleibt verknüpft erhalten.
-3. Krafttraining der Uhr, das sich mit einem gymdeck-Training überschneidet, ergänzt dort Puls und Dauer und erscheint nicht
-   zusätzlich als Ausdauer.
+1. Gleiche Quelle und gleiche `source_id`: dieselbe Einheit.
+2. Ähnliche Art (Laufen und Laufband gelten als ähnlich) und mindestens zur Hälfte der kürzeren überschnitten: dieselbe Einheit, egal aus welcher Quelle.
+3. Vorhandener Eintrag ohne Uhrzeit: dieselbe, wenn Tag und Art passen und Dauer und Strecke um höchstens ein Viertel abweichen.
+
+Die Schnittstelle **ergänzt nur, was fehlt**. Vorhandene Werte, Art und Notiz bleiben, Gelöschtes kommt nicht wieder (`ingest.Merge`).
+Beim Import über eine Datei entscheidet man in der Vorschau selbst. Krafttraining der Uhr übernimmt gymdeck nicht.
 
 ## Apple Health
 iOS gibt Gesundheitsdaten nur an Apps auf dem iPhone, nicht an Webseiten. **Es sollen keine Kosten entstehen und keine fremden Apps
@@ -46,14 +46,46 @@ Health → Profilbild → „Alle Gesundheitsdaten exportieren“ → in Dateien
 - Der Kopf (DTD) ist seit iOS 16 fehlerhaft, strenge XML-Parser brechen ab. Entpackt sind 200 MB bis über 1 GB üblich.
 - Puls und Strecke stehen in `WorkoutStatistics` (`average`, `maximum`, `sum`, `unit`), in alten Exporten die Strecke in `totalDistance`.
 
-### Weg 2: Kurzbefehl (geplant)
-Apples App Kurzbefehle kann beim Start und Ende eines Workouts der Apple Watch von selbst laufen. Workouts selbst liest sie laut mehreren
-Berichten nicht, wohl aber einzelne Messwerte (Puls, Strecke). Auch hier geht es nur um Ausdauer. gymdeck setzt daraus die Einheit zusammen.
+### Weg 2: Kurzbefehl (gebaut, am iPhone noch nicht getestet)
+Der Kurzbefehl nutzt die Schnittstelle unten. Die Anleitung zum Zusammenklicken steht in der App unter Einstellungen → Apple Health
+(`AppleHealth.svelte`), dort erzeugt man auch den Schlüssel und sieht „Zuletzt empfangen“.
 
-- Eigener Endpunkt mit Token je Benutzer, das nur Daten anliefern darf. Braucht eine Migration.
-- Bei gesperrtem iPhone sind Gesundheitsdaten nicht lesbar. Der Kurzbefehl schickt daher immer die letzten Tage, gymdeck übernimmt nur Neues.
-- Beginn und Ende sind nur ungefähr. Einträge aus Weg 1 und 2 finden über die Überschneidung zusammen.
-- gymdeck zeigt je Quelle „zuletzt empfangen“, damit ein Ausfall auffällt.
+Warum er so aufgebaut ist:
+- Fertige Workouts kann die App Kurzbefehle laut mehreren Berichten nicht lesen, wohl aber einzelne Messwerte (Puls, Strecke). Beginn und Ende
+  merken sich deshalb zwei Automationen, die beim Start und Ende eines Workouts der Apple Watch laufen.
+- Am Ende eines Workouts ist das iPhone meist gesperrt und vielleicht ohne Verbindung zu gymdeck. Gesperrt sind Gesundheitsdaten nicht lesbar.
+  Die Zeiten kommen darum erst in eine Datei, gesendet wird später mit entsperrtem iPhone.
+- „Inhalte von URL abrufen“ meldet Fehler des Servers nicht als Fehler. Erst wenn `created` in der Antwort steht, darf die Datei weg.
+
+## Schnittstelle für Ausdauer
+`POST /api/ingest/cardio` mit `Authorization: Bearer <Schlüssel>`. Der Haupttext ist JSON: eine Einheit oder eine Liste mit höchstens 500.
+Das Format ist für alle Quellen gleich, die von selbst senden.
+
+```json
+{
+  "type": "Laufen",
+  "start": "2026-01-05T18:30:00+01:00",
+  "end": "2026-01-05T19:00:00+01:00",
+  "distance_km": 5.2,
+  "avg_hr": 141,
+  "max_hr": 170
+}
+```
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `type` | ja | `run`, `treadmill`, `bike`, `swim`, `other` oder Laufen, Laufband, Rad, Schwimmen. Anderes wird „Sonstige“ mit dem Namen als Notiz |
+| `start` | ja | Zeitpunkt nach ISO 8601 mit Zeitzone |
+| `end` oder `duration_min` | ja | `duration_min` geht vor |
+| `distance_km`, `avg_hr`, `max_hr` | nein | Zahl oder Text wie `"5,2 km"`. Leer oder 0 heißt unbekannt |
+| `note` | nein | Notiz |
+| `id` | nein | Kennung bei der Quelle, sonst Beginn und Art |
+
+**Antwort:** `{"created":1,"updated":0,"unchanged":0,"ignored":0}`. `ignored` zählt, was in gymdeck gelöscht wurde oder kürzer als eine Minute ist.
+Fehler kommen als `{"error":"…"}` mit 401 (Schlüssel) oder 422 (Inhalt), dann wurde nichts gespeichert. Eine leere Liste `[]` prüft nur die Verbindung.
+
+**Der Schlüssel** gehört zu einem Benutzer, liegt nur als Hash in der Datenbank und gilt nur für diese Adresse. Höchstens 10 je Benutzer.
+Er bleibt gültig, bis man ihn löscht, auch nach einem neuen Passwort: Lesen lässt sich damit nichts.
 
 ## Garmin
 

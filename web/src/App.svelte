@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import Account from './lib/Account.svelte'
   import Admin from './lib/Admin.svelte'
+  import AppleHealth from './lib/AppleHealth.svelte'
   import Body from './lib/Body.svelte'
   import Calendar from './lib/Calendar.svelte'
   import Cardio from './lib/Cardio.svelte'
@@ -16,7 +17,7 @@
   import { navigate, router } from './lib/router.svelte'
   import { refresh, session } from './lib/session.svelte'
   import Training from './lib/Training.svelte'
-  import { adminView, calendarView, dataView, exerciseView, plansView, settingsView, start } from './lib/views'
+  import { adminView, calendarView, dataView, exerciseView, healthView, plansView, settingsView, start } from './lib/views'
   import Workout from './lib/Workout.svelte'
 
   let online = $state(navigator.onLine)
@@ -88,6 +89,8 @@
         <Plans />
       {:else if view === dataView}
         <Data />
+      {:else if view === healthView}
+        <AppleHealth />
       {:else if view.path === '/training'}
         <Training />
       {:else if view.path === '/ausdauer'}

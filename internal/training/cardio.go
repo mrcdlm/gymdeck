@@ -2,6 +2,8 @@ package training
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -22,6 +24,22 @@ func (t CardioType) Valid() bool {
 		return true
 	}
 	return false
+}
+
+var cardioNames = map[CardioType][]string{
+	CardioRun: {"laufen", "lauf"}, CardioTreadmill: {"laufband"}, CardioBike: {"rad", "radfahren", "fahrrad"},
+	CardioSwim: {"schwimmen"}, CardioOther: {"sonstige", "sonstiges"},
+}
+
+// CardioTypeOf versteht auch die deutschen Namen.
+func CardioTypeOf(text string) (CardioType, bool) {
+	text = strings.ToLower(text)
+	for t, names := range cardioNames {
+		if string(t) == text || slices.Contains(names, text) {
+			return t, true
+		}
+	}
+	return "", false
 }
 
 // Similar sagt, ob zwei Arten dieselbe Einheit meinen können. Ob ein Lauf auf dem Laufband war, weiß nicht jede Quelle.

@@ -54,6 +54,7 @@ func New(o Options) http.Handler {
 	gym := trainer{acc, o.Store, time.Now}
 	gym.routes(mux)
 	gym.bodyRoutes(mux)
+	gym.ingestRoutes(mux)
 	transferer{gym, make(chan struct{}, 1)}.routes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Nicht gefunden")

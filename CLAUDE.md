@@ -19,14 +19,14 @@ Weitere Dokumente (bei Bedarf lesen):
 | 1 Login | gebaut, Sicherheits-Review gemacht | Pocket ID einrichten und den Login damit am iPhone testen |
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
-| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus dem Export von Apple Health einlesen (0.7.0, noch nicht veröffentlicht) | am echten iPhone testen, danach Kurzbefehl zum automatischen Senden |
+| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0 mit Migration, noch nicht veröffentlicht) | beides am echten iPhone testen |
 | 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | – |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
 1. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
    Bis dahin ist gymdeck nur im Heimnetz erreichbar.
-2. **Kurzbefehl für Apple Health** (Rest von Phase 4). Keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
+2. **Apple Health am echten iPhone testen** (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -59,7 +59,7 @@ Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Ar
 /internal/store       SQLite, Migrationen, Abfragen
 /internal/auth        Passwort, TOTP, Sitzungen, OIDC, API-Tokens
 /internal/training    Fachregeln: Progression, 1RM, Volumen, Heatmap (reine Funktionen ohne DB)
-/internal/ingest      Datenquellen: Kurzbefehl, später garmin (gibt es noch nicht)
+/internal/ingest      Schnittstelle für Quellen, die von selbst senden (reine Funktionen ohne DB)
 /internal/transfer    Import und Export
 /internal/api         HTTP-Handler, Middleware
 /internal/fakeidp     nachgebauter OIDC-Anbieter, nur für Tests
@@ -194,7 +194,8 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
 - **iOS-Risiko bei OIDC:** Installierte Web-Apps verlieren beim Wechsel zur Login-Domain teils das Cookie. Am echten iPhone testen.
   Falls nötig: Die Login-Seite zeigt einen kurzlebigen Einmalcode, den man **in der App eintippt**. Niemals die App nur
   abfragen lassen, ob der Login fertig ist, denn damit ließe sich über einen untergeschobenen Link eine Sitzung stehlen.
-- **API-Tokens** für Datenquellen: je Benutzer, nur als Hash gespeichert, dürfen ausschließlich Daten anliefern.
+- **API-Tokens** für Datenquellen („Schlüssel“, `/apple-health`): je Benutzer, nur als Hash gespeichert, dürfen ausschließlich Daten anliefern.
+  Sie gelten nur unter `/api/ingest/`, eine Sitzung gilt dort nicht.
 - **Client-IP** aus `X-Forwarded-For` nur, wenn die Anfrage aus `TRUSTED_PROXIES` kommt.
 - TOTP-Geheimnisse und Garmin-Schlüssel liegen AES-256-GCM-verschlüsselt in der DB (`GYMDECK_SECRET_KEY`).
 - Größenlimit für jeden Request: 1 MB, nur der Import darf 16 MB. Passwörter, Tokens und Gesundheitswerte nie ins Log.

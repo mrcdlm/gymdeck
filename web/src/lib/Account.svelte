@@ -134,6 +134,7 @@
   <ul class="rows">
     <li><a class="tap" href="/plaene" onclick={navigate}><span>Pläne und Übungen</span></a></li>
     <li><a class="tap" href="/daten" onclick={navigate}><span>Export und Import<small>Alles herunterladen oder aus einer Datei übernehmen</small></span></a></li>
+    <li><a class="tap" href="/apple-health" onclick={navigate}><span>Apple Health<small>Ausdauer von der Apple Watch übernehmen</small></span></a></li>
     {#if session.user?.admin}<li><a class="tap" href="/verwaltung" onclick={navigate}><span>Verwaltung<small>Benutzer, Systemstatus und Backup</small></span></a></li>{/if}
   </ul>
 </nav>

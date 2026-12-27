@@ -73,6 +73,9 @@ export const plansView: View = { path: '/plaene', label: 'Pläne', title: 'Plän
 /** Export und Import, erreichbar über die Einstellungen. */
 export const dataView: View = { path: '/daten', label: 'Daten', title: 'Export und Import', icon: '', parent: '/einstellungen' }
 
+/** Schlüssel und Anleitung für den Kurzbefehl, erreichbar über die Einstellungen. */
+export const healthView: View = { path: '/apple-health', label: 'Apple Health', title: 'Apple Health', icon: '', parent: '/einstellungen' }
+
 /** ID der Übung aus /kraft/<ID>, sonst leer. */
 export const exerciseOf = (path: string) => /^\/kraft\/([\w-]+)\/?$/.exec(path)?.[1] ?? ''
 
@@ -80,5 +83,5 @@ export const exerciseOf = (path: string) => /^\/kraft\/([\w-]+)\/?$/.exec(path)?
 export function match(path: string): View {
   const clean = path.replace(/\/+$/, '') || '/'
   if (exerciseOf(clean)) return exerciseView
-  return [...views, calendarView, settingsView, plansView, dataView, adminView].find((v) => v.path === clean) ?? start
+  return [...views, calendarView, settingsView, plansView, dataView, healthView, adminView].find((v) => v.path === clean) ?? start
 }

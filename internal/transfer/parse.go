@@ -375,17 +375,10 @@ func (p *Parsed) minutes(line int, text string) *float64 {
 
 // cardioType versteht auch die deutschen Namen.
 func cardioType(text string) string {
-	for t, names := range cardioNames {
-		if slices.Contains(names, strings.ToLower(text)) {
-			return string(t)
-		}
+	if t, ok := training.CardioTypeOf(text); ok {
+		return string(t)
 	}
 	return text
-}
-
-var cardioNames = map[training.CardioType][]string{
-	training.CardioRun: {"laufen", "lauf"}, training.CardioTreadmill: {"laufband"}, training.CardioBike: {"rad", "radfahren", "fahrrad"},
-	training.CardioSwim: {"schwimmen"}, training.CardioOther: {"sonstige", "sonstiges"},
 }
 
 func (p *Parsed) count(line int, text string) *int {
