@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test'
-import { newUser } from './helpers'
+import { expectFits, newUser } from './helpers'
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 const waiting = (page: Page) => page.getByText('nur auf diesem Gerät')
@@ -162,16 +162,7 @@ test('Bildschirme fürs Training passen aufs iPhone', async ({ browser, page: ad
   await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
   await expect(page.getByRole('button', { name: 'Plan A starten' })).toBeVisible()
   const check = async () => {
-    for (const width of [320, 393]) {
-      await page.setViewportSize({ width, height: 700 })
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      for (const el of await page.locator('button:visible, input:not([type=checkbox]):visible, select:visible, a.button:visible, summary:visible').all()) {
-        const box = (await el.boundingBox())!
-        expect(box.height).toBeGreaterThanOrEqual(44)
-        expect(box.x + box.width).toBeLessThanOrEqual(width)
-        expect(await el.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)
-      }
-    }
+    await expectFits(page)
     await page.setViewportSize({ width: 393, height: 852 })
   }
   await check()

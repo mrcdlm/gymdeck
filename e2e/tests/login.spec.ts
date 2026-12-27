@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { login, password, totp } from './helpers'
+import { expectFits, login, password, totp } from './helpers'
 
 test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: admin, browser }, info) => {
+  // Viele Anmeldungen nacheinander, und jede rechnet absichtlich lange am Passwort.
+  test.slow()
   const errors: string[] = []
   const name = `Max-${info.project.name}-${info.retry}-${info.repeatEachIndex}`
 
@@ -95,17 +97,10 @@ test('Anmeldung und Konto passen aufs iPhone', async ({ page, browser }, info) =
   const { storageState: _, ...options } = info.project.use
   const guest = await browser.newContext({ ...options, storageState: { cookies: [], origins: [] } })
   for (const [p, path, heading] of [[await guest.newPage(), '/', 'Anmelden'], [page, '/einstellungen', 'Einstellungen'], [page, '/verwaltung', 'Verwaltung']] as const) {
-    for (const width of [320, 393]) {
-      await p.setViewportSize({ width, height: 700 })
-      await p.goto(path)
-      await expect(p.getByRole('heading', { level: 1 })).toHaveText(heading)
-      expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-      for (const el of await p.locator('main button:visible, main input:visible, main select:visible, main a.button:visible').all()) {
-        expect((await el.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-        // Unter 16 px zoomt iOS beim Antippen hinein.
-        expect(await el.evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(16)
-      }
-    }
+    await p.goto(path)
+    await expect(p.getByRole('heading', { level: 1 })).toHaveText(heading)
+    await expect(p.locator('main button').first()).toBeVisible()
+    await expectFits(p)
     await p.screenshot({ path: `test-results/${info.project.name}-${heading}.png`, fullPage: true })
   }
   await guest.close()

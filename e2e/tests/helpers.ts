@@ -35,3 +35,28 @@ export async function newUser(browser: Browser, admin: Page, info: TestInfo, pre
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht')
   return page
 }
+
+/**
+ * Prüft bei zwei Breiten: Nichts läuft über, Bedienflächen sind ab 44 px hoch, Schrift ab 16 px (sonst zoomt iOS).
+ * Alles in einer Abfrage, denn einzeln je Element dauert es in WebKit zu lange.
+ */
+export async function expectFits(page: Page) {
+  for (const width of [320, 393]) {
+    await page.setViewportSize({ width, height: 700 })
+    const { count, problems } = await page.evaluate((width) => {
+      const list = [...document.querySelectorAll<HTMLElement>('button, input:not([type=checkbox]), select, a.button, summary')].filter((e) => e.checkVisibility())
+      const problems = document.documentElement.scrollWidth > width ? [`Seite ist ${document.documentElement.scrollWidth} px breit`] : []
+      for (const e of list) {
+        const box = e.getBoundingClientRect()
+        const font = parseFloat(getComputedStyle(e).fontSize)
+        // Kleine Toleranz, weil Browser auf Bruchteile von Pixeln runden.
+        if (box.height < 43.99 || box.left < -0.01 || box.right > width + 0.01 || font < 16) {
+          problems.push(`${e.getAttribute('aria-label') ?? e.textContent?.trim()}: ${box.left}–${box.right} px, ${box.height} px hoch, Schrift ${font} px`)
+        }
+      }
+      return { count: list.length, problems }
+    }, width)
+    expect(problems, `Breite ${width}`).toEqual([])
+    expect(count).toBeGreaterThan(0)
+  }
+}
