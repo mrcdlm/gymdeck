@@ -11,7 +11,7 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (27.12.2026)
-**v0.5.0** ist veröffentlicht und läuft auf docker02. **0.6.0** (Auswertung, ohne Migration) ist gebaut, aber noch nicht veröffentlicht.
+**v0.6.0** (Auswertung, ohne Migration) ist die neueste Version. Auf docker02 lief zuletzt v0.5.0.
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -20,14 +20,13 @@ Weitere Dokumente (bei Bedarf lesen):
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
 | 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0) | Health Auto Export, Dubletten-Regel zwischen Quellen |
-| 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | 0.6.0 veröffentlichen |
+| 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | – |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
-1. **0.6.0 Auswertung** veröffentlichen.
-2. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
+1. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
    Bis dahin ist gymdeck nur im Heimnetz erreichbar.
-3. **Health Auto Export** (Rest von Phase 4).
+2. **Health Auto Export** (Rest von Phase 4).
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
