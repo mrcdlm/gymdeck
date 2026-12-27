@@ -11,8 +11,8 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 **Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
-Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut. Es fehlen der Test am iPhone und das Sicherheits-Review.
-Phase 2 ist gebaut und in WebKit und Chromium getestet. Es fehlt ein echtes Training am iPhone im Flugmodus.
+Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut, das Sicherheits-Review ist gemacht (27.12.2026).
+Pocket ID ist noch nicht eingerichtet, der Login-Test damit am iPhone fehlt noch. Phase 2 ist gebaut und läuft auf docker02.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -154,12 +154,14 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Bequemlichkeit.
 
 - **Passwort-Login** ist Standard: ab 12 Zeichen, Argon2id, gleiche Antwort und Dauer bei falschem Benutzer oder Passwort.
-  Wartezeit steigt je Konto und je IP; ein Konto wird nie dauerhaft gesperrt.
+  Wartezeit steigt je Konto und je IP; ein Konto wird nie dauerhaft gesperrt. Geräte, die schon angemeldet waren, haben
+  eine eigene Bremse (Cookie `__Host-gymdeck-geraet`, bleibt nach dem Abmelden, gibt keinen Zugang, braucht `GYMDECK_SECRET_KEY`).
 - **TOTP** optional, wird bei der Einrichtung empfohlen, mit Einmal-Wiederherstellungscodes.
 - **Erstes Konto:** nur mit Einrichtungscode aus dem Container-Log. Weitere Benutzer legt der Admin per Einmal-Link an.
 - **Verwaltung** (`/verwaltung`, nur Admins): Benutzer, Systemstatus, Backup. Eingriffe in fremde Konten verlangen das Passwort des Admins.
   Für alle anderen antworten die Endpunkte mit 404.
-- **Passwort vergessen:** `gymdeck reset-password <benutzer>` im Container. Beendet alle Sitzungen und entfernt TOTP.
+- **Passwort vergessen:** `gymdeck reset-password <benutzer>` im Container. Beendet alle Sitzungen, entfernt TOTP
+  und die Verknüpfung mit Pocket ID. Bei `PASSWORD_LOGIN=false` bleibt sie, sonst käme man nicht mehr hinein.
 - **Sitzungen** serverseitig, Token nur gehasht in der DB, 90 Tage gleitend, im UI einzeln beendbar.
   Cookie `__Host-gymdeck`: HttpOnly, Secure, SameSite=Lax.
 - **CSRF:** `http.CrossOriginProtection` für alle schreibenden Anfragen mit Cookie.

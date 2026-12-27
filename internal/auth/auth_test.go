@@ -186,6 +186,54 @@ func TestThrottle(t *testing.T) {
 	}
 }
 
+// Ein Fremder, der ein Konto pausenlos angreift, darf bekannte Geräte nicht aufhalten.
+func TestKnownDeviceIsNotBlocked(t *testing.T) {
+	s, c, u := withAdmin(t)
+	ctx := t.Context()
+	var wait *WaitError
+	attack := func(device string) (blocked bool) {
+		for i := range 200 {
+			_, err := s.Login(ctx, "Erika", "falsch-aber-lang", "", Client{IP: netip.AddrFrom4([4]byte{198, 51, 100, byte(i)}), Device: device})
+			if errors.As(err, &wait) {
+				return true
+			}
+			wantErr(t, err, ErrCredentials)
+		}
+		return false
+	}
+	known := home
+	known.Device = s.KnownDevice(u.ID, home)
+	if known.Device == "" || s.KnownDevice(u.ID, known) != known.Device {
+		t.Fatal("ein bekanntes Gerät behält sein Kennzeichen")
+	}
+
+	if !attack("") {
+		t.Fatal("Angriff wird nicht gebremst")
+	}
+	if _, err := s.Login(ctx, "Erika", goodPassword, "", home); !errors.As(err, &wait) {
+		t.Fatalf("unbekanntes Gerät: Wartezeit erwartet, bekommen %v", err)
+	}
+	if _, err := s.Login(ctx, "Erika", goodPassword, "", known); err != nil {
+		t.Fatalf("bekanntes Gerät wird aufgehalten: %v", err)
+	}
+	if _, err := s.Login(ctx, "Erika", goodPassword, "", home); !errors.As(err, &wait) {
+		t.Fatalf("der Erfolg eines bekannten Geräts darf die Bremse für Fremde nicht lösen: %v", err)
+	}
+
+	// Erfundene Kennzeichen und solche für andere Benutzer zählen nicht.
+	for _, fake := range []string{"x", "!", known.Device + "A", s.KnownDevice("jemand-anderes", home)} {
+		if _, err := s.Login(ctx, "Erika", goodPassword, "", Client{IP: home.IP, Device: fake}); !errors.As(err, &wait) {
+			t.Errorf("Kennzeichen %q angenommen: %v", fake, err)
+		}
+	}
+
+	// Auch ein bekanntes Gerät darf nicht beliebig oft raten.
+	c.add(time.Hour)
+	if !attack(known.Device) {
+		t.Fatal("bekanntes Gerät wird nicht gebremst")
+	}
+}
+
 func TestThrottleRules(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	th, k := newThrottle(), throttleKey{"a", limit{2, 10 * time.Second}}
@@ -386,7 +434,7 @@ func TestResetPassword(t *testing.T) {
 	if _, _, err := s.StartTOTP(ctx, u, goodPassword); err != nil {
 		t.Fatal(err)
 	}
-	password, err := ResetPassword(ctx, s.db, "erika")
+	password, err := ResetPassword(ctx, s.db, "erika", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +444,7 @@ func TestResetPassword(t *testing.T) {
 	if u, err = s.Login(ctx, "Erika", password, "", home); err != nil || u.TOTPPending != nil {
 		t.Fatal(u, err)
 	}
-	_, err = ResetPassword(ctx, s.db, "niemand")
+	_, err = ResetPassword(ctx, s.db, "niemand", true)
 	wantErr(t, err, store.ErrNotFound)
 }
 

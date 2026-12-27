@@ -78,6 +78,7 @@ OIDC_CLIENT_SECRET=
 
 Ohne `GYMDECK_SECRET_KEY` lässt sich der zweite Faktor nicht einrichten. Geht der Schlüssel später verloren, sind TOTP-Geheimnisse und Garmin-Schlüssel nicht mehr lesbar, auch nicht aus einem Backup. Anmelden geht dann nur noch mit einem Wiederherstellungscode
 oder nach `reset-password`.
+Ohne den Schlüssel erkennt gymdeck auch bekannte Geräte nicht: Fremde können dann mit vielen Fehlversuchen dein Passwort-Login aufhalten.
 
 **Erstes Konto (ab Phase 1):** Der Einrichtungscode steht in `docker compose logs gymdeck`. Er gilt bis zum nächsten Neustart, dann
 erscheint ein neuer. Weitere Konten: Einstellungen → Verwaltung → *Einladen*.
@@ -185,7 +186,7 @@ Alles, was seit der Sicherung eingetragen wurde, geht dabei verloren. Vorher mö
 |---|---|
 | Passwort vergessen oder zweiter Faktor weg | Verwaltung → Benutzer → *Zugang zurücksetzen*. Beim einzigen Admin: `docker compose exec gymdeck /app/gymdeck reset-password <benutzer>` |
 | Pocket ID nicht erreichbar | mit Passwort anmelden; falls abgeschaltet, `PASSWORD_LOGIN` aus der `.env` nehmen und `docker compose up -d` |
-| Verdacht auf fremden Zugriff | NetBird-Service abschalten, dann Passwort zurücksetzen (beendet alle Sitzungen) und Datenquellen-Tokens neu erzeugen |
+| Verdacht auf fremden Zugriff | NetBird-Service abschalten, dann Passwort zurücksetzen (beendet alle Sitzungen, löst Pocket ID; bei `PASSWORD_LOGIN=false` die Zeile vorher aus der `.env` nehmen und `docker compose up -d`) und Datenquellen-Tokens neu erzeugen |
 | `permission denied` auf `/data` | Besitzer `10001` und `:Z` prüfen, `ausearch -m avc -ts recent` |
 
 ## Im Homelab-Standard nachtragen

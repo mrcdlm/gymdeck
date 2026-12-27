@@ -17,6 +17,12 @@ import (
 // Das Präfix __Host- erzwingt im Browser: nur HTTPS, nur diese Domain, ganzer Pfad.
 const sessionCookie = "__Host-gymdeck"
 
+// deviceCookie bleibt auch nach dem Abmelden. Es gibt keinen Zugang, siehe auth.KnownDevice.
+const (
+	deviceCookie = "__Host-gymdeck-geraet"
+	deviceTTL    = 365 * 24 * time.Hour
+)
+
 // accounts enthält alle Endpunkte rund um Anmeldung und Konto.
 type accounts struct {
 	auth    *auth.Service
@@ -68,7 +74,11 @@ type userJSON struct {
 func toUserJSON(u store.User) userJSON { return userJSON{u.ID, u.Name, u.Admin, u.TOTPSecret != nil} }
 
 func (a accounts) client(r *http.Request) auth.Client {
-	return auth.Client{IP: clientIP(r, a.trusted), UserAgent: r.UserAgent()}
+	c := auth.Client{IP: clientIP(r, a.trusted), UserAgent: r.UserAgent()}
+	if cookie, err := r.Cookie(deviceCookie); err == nil {
+		c.Device = cookie.Value
+	}
+	return c
 }
 
 // current findet die Sitzung zum Cookie und verlängert sie bei Bedarf. Ohne gültige Sitzung kommt store.ErrNotFound.
@@ -79,7 +89,8 @@ func (a accounts) current(w http.ResponseWriter, r *http.Request) (login, error)
 	}
 	session, user, renewed, err := a.auth.Authenticate(r.Context(), c.Value, a.client(r))
 	if err == nil && renewed {
-		setCookie(w, c.Value, int(auth.SessionTTL/time.Second))
+		setCookie(w, sessionCookie, c.Value, auth.SessionTTL)
+		a.rememberDevice(w, r, user.ID)
 	}
 	return login{session, user}, err
 }
@@ -110,11 +121,18 @@ func (a accounts) admin(next func(http.ResponseWriter, *http.Request, login)) ht
 	})
 }
 
-func setCookie(w http.ResponseWriter, token string, maxAge int) {
+// setCookie mit ttl < 0 löscht das Cookie.
+func setCookie(w http.ResponseWriter, name, value string, ttl time.Duration) {
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: token, Path: "/", MaxAge: maxAge,
+		Name: name, Value: value, Path: "/", MaxAge: int(ttl / time.Second),
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode,
 	})
+}
+
+func (a accounts) rememberDevice(w http.ResponseWriter, r *http.Request, userID string) {
+	if value := a.auth.KnownDevice(userID, a.client(r)); value != "" {
+		setCookie(w, deviceCookie, value, deviceTTL)
+	}
 }
 
 func (a accounts) status(w http.ResponseWriter, r *http.Request) {
@@ -206,7 +224,8 @@ func (a accounts) startSession(w http.ResponseWriter, r *http.Request, u store.U
 			a.log.Warn("Alte Sitzung nicht beendet", "err", err)
 		}
 	}
-	setCookie(w, token, int(auth.SessionTTL/time.Second))
+	setCookie(w, sessionCookie, token, auth.SessionTTL)
+	a.rememberDevice(w, r, u.ID)
 	return nil
 }
 
@@ -215,7 +234,7 @@ func (a accounts) logout(w http.ResponseWriter, r *http.Request, l login) {
 		a.fail(w, r, err)
 		return
 	}
-	setCookie(w, "", -1)
+	setCookie(w, sessionCookie, "", -time.Second)
 	// Nach einer Anmeldung über OIDC meldet der Browser sich auch dort ab.
 	writeJSON(w, http.StatusOK, map[string]string{"redirect": a.auth.LogoutURL(r.Context(), l.session)})
 }

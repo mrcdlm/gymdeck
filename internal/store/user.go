@@ -210,13 +210,18 @@ func (s *Store) SetPassword(ctx context.Context, userID, hash, keepSession strin
 }
 
 // ResetLogin setzt ein neues Passwort, entfernt den zweiten Faktor und beendet alle Sitzungen.
-func (s *Store) ResetLogin(ctx context.Context, userID, hash string) error {
+// unlink löst auch die Konten bei OIDC-Anbietern. Sonst käme ein Fremder mit seiner eigenen Verknüpfung wieder hinein.
+func (s *Store) ResetLogin(ctx context.Context, userID, hash string, unlink bool) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		if err := must(tx.ExecContext(ctx, `UPDATE user SET password_hash = ?, totp_secret = NULL, totp_pending = NULL WHERE id = ?`,
 			hash, userID)); err != nil {
 			return err
 		}
-		for _, q := range []string{`DELETE FROM recovery_code WHERE user_id = ?`, `DELETE FROM session WHERE user_id = ?`} {
+		remove := []string{`DELETE FROM recovery_code WHERE user_id = ?`, `DELETE FROM session WHERE user_id = ?`}
+		if unlink {
+			remove = append(remove, `DELETE FROM oidc_identity WHERE user_id = ?`)
+		}
+		for _, q := range remove {
 			if _, err := tx.ExecContext(ctx, q, userID); err != nil {
 				return err
 			}

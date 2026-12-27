@@ -30,7 +30,7 @@ const usage = `Aufruf: gymdeck <befehl>
   serve                      Server starten (Standard)
   healthcheck                prüfen, ob der Server antwortet
   backup                     geprüfte Kopie der Datenbank anlegen
-  reset-password <benutzer>  neues Passwort setzen, zweiten Faktor entfernen, alle Geräte abmelden
+  reset-password <benutzer>  neues Passwort setzen, zweiten Faktor und Pocket ID entfernen, alle Geräte abmelden
   version                    Version ausgeben
 `
 
@@ -212,7 +212,9 @@ func resetPassword(ctx context.Context, cfg config.Config, name string) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
-	password, err := auth.ResetPassword(ctx, db, name)
+	// Ohne Passwort-Login bleibt Pocket ID verknüpft, sonst käme man nicht mehr hinein.
+	unlink := cfg.PasswordLogin || cfg.OIDC == nil
+	password, err := auth.ResetPassword(ctx, db, name, unlink)
 	if errors.Is(err, store.ErrNotFound) {
 		return fmt.Errorf("Benutzer %q gibt es nicht", name)
 	}
@@ -221,5 +223,10 @@ func resetPassword(ctx context.Context, cfg config.Config, name string) error {
 	}
 	fmt.Println("Neues Passwort:", password)
 	fmt.Println("Der zweite Faktor ist aus und alle Geräte sind abgemeldet. Bitte nach dem Anmelden ein eigenes Passwort setzen.")
+	if unlink {
+		fmt.Println("Eine Verknüpfung mit Pocket ID ist gelöst.")
+	} else {
+		fmt.Println("ACHTUNG: Eine Verknüpfung mit Pocket ID besteht weiter, weil PASSWORD_LOGIN=false gesetzt ist.")
+	}
 	return nil
 }

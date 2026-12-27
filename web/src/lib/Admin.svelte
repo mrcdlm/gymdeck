@@ -66,7 +66,9 @@
   }
 
   const explain: Record<Action, (u: User) => string> = {
-    reset: () => 'Erzeugt ein neues Passwort, schaltet den zweiten Faktor aus und meldet alle Geräte ab.',
+    reset: () =>
+      // Ohne Passwort-Login bleibt Pocket ID verknüpft, sonst käme man nicht mehr hinein.
+      `Erzeugt ein neues Passwort, entfernt den zweiten Faktor${session.server.oidc && session.server.passwordLogin ? ' und die Verknüpfung mit Pocket ID' : ''} und meldet alle Geräte ab.`,
     admin: (u) => (u.admin ? 'Entzieht den Zugang zur Verwaltung.' : 'Erlaubt den Zugang zur Verwaltung, auch zu allen Konten.'),
     delete: () => 'Löscht das Konto mit allen Daten. Das lässt sich nicht rückgängig machen.',
   }

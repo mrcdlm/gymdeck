@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -28,6 +29,7 @@ type app struct {
 type device struct {
 	*app
 	cookie *http.Cookie
+	known  *http.Cookie // Kennzeichen des Geräts
 }
 
 func newApp(t *testing.T) *app {
@@ -52,6 +54,9 @@ func (d *device) do(method, path, body string, want int) map[string]any {
 	if d.cookie != nil {
 		r.AddCookie(d.cookie)
 	}
+	if d.known != nil {
+		r.AddCookie(d.known)
+	}
 	w := httptest.NewRecorder()
 	d.h.ServeHTTP(w, r)
 	if w.Code != want {
@@ -61,8 +66,12 @@ func (d *device) do(method, path, body string, want int) map[string]any {
 		d.t.Fatalf("%s %s: Cache-Control %q", method, path, cc)
 	}
 	for _, c := range w.Result().Cookies() {
-		if c.Name != "__Host-gymdeck" || !c.Secure || !c.HttpOnly || c.Path != "/" || c.Domain != "" || c.SameSite != http.SameSiteLaxMode {
+		if !strings.HasPrefix(c.Name, "__Host-gymdeck") || !c.Secure || !c.HttpOnly || c.Path != "/" || c.Domain != "" || c.SameSite != http.SameSiteLaxMode {
 			d.t.Fatalf("Cookie unsicher: %v", c)
+		}
+		if c.Name == deviceCookie {
+			d.known = c
+			continue
 		}
 		d.cookie = c
 		if c.MaxAge < 0 {
@@ -192,6 +201,39 @@ func TestLoginAnswers(t *testing.T) {
 		}
 	}
 	t.Fatal("keine Bremse nach vielen Fehlversuchen")
+}
+
+func TestKnownDeviceSurvivesLogout(t *testing.T) {
+	a := newApp(t)
+	d := a.setup()
+	d.do("POST", "/api/logout", "", 200)
+	if d.cookie != nil || d.known == nil {
+		t.Fatal("nach dem Abmelden darf nur das Kennzeichen bleiben")
+	}
+	d.do("GET", "/api/sessions", "", 401) // allein gibt es keinen Zugang
+
+	login := func(password, remote string, known *http.Cookie) int {
+		r := httptest.NewRequest("POST", "/api/login", strings.NewReader(`{"name":"Erika","password":"`+password+`"}`))
+		r.RemoteAddr = remote
+		if known != nil {
+			r.AddCookie(known)
+		}
+		w := httptest.NewRecorder()
+		a.h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for i := range 10 {
+		login("falsch-aber-lang", fmt.Sprintf("198.51.100.%d:1", i+1), nil)
+	}
+	if code := login(password, "203.0.113.9:1", nil); code != 429 {
+		t.Fatalf("fremdes Gerät: %d", code)
+	}
+	if code := login(password, "203.0.113.9:1", d.known); code != 200 {
+		t.Fatalf("bekanntes Gerät: %d", code)
+	}
+	if strings.Contains(a.log.String(), d.known.Value) {
+		t.Fatal("Kennzeichen steht im Log")
+	}
 }
 
 func TestCrossSiteIsRefused(t *testing.T) {

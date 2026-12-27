@@ -19,6 +19,10 @@ services:
       TZ: Europe/Berlin
     volumes:
       - /srv/gymdeck:/data:Z
+    # Begrenzt das Log, damit fremde Anfragen nicht die Platte füllen
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: "5" }
     labels:
       - diun.enable=false
     healthcheck:

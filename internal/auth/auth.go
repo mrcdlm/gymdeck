@@ -61,6 +61,7 @@ func (e *WaitError) Seconds() int { return int(e.Wait/time.Second) + 1 }
 type Client struct {
 	IP        netip.Addr
 	UserAgent string
+	Device    string // Kennzeichen eines bekannten Geräts, siehe KnownDevice
 }
 
 type Service struct {
@@ -208,17 +209,16 @@ func (s *Service) Login(ctx context.Context, name, password, code string, c Clie
 		return store.User{}, ErrPasswordOff
 	}
 	name = strings.TrimSpace(name)
-	ip, account := ipKey(c), throttleKey{"name:" + strings.ToLower(name[:min(len(name), 64)]), limitAccount}
-	if wait := s.throttle.begin(s.now(), ip, account); wait > 0 {
-		return store.User{}, &WaitError{wait}
-	}
 	u, err := s.db.UserByName(ctx, name)
 	hash := u.PasswordHash
 	if errors.Is(err, store.ErrNotFound) {
 		hash = s.dummyHash
 	} else if err != nil {
-		s.throttle.undo(ip, account)
 		return store.User{}, err
+	}
+	ip, account := ipKey(c), s.loginKey(strings.ToLower(name[:min(len(name), 64)]), u, c)
+	if wait := s.throttle.begin(s.now(), ip, account); wait > 0 {
+		return store.User{}, &WaitError{wait}
 	}
 	ok, verr := s.verify(ctx, hash, password)
 	if verr != nil {
@@ -333,14 +333,14 @@ func (s *Service) ChangePassword(ctx context.Context, u store.User, sessionID, c
 	return s.db.SetPassword(ctx, u.ID, hash, sessionID)
 }
 
-// ResetPassword ist der Notfallweg über die Kommandozeile und gibt das neue Passwort zurück.
-func ResetPassword(ctx context.Context, db *store.Store, name string) (string, error) {
+// ResetPassword ist der Notfallweg über die Kommandozeile und gibt das neue Passwort zurück. unlink siehe store.ResetLogin.
+func ResetPassword(ctx context.Context, db *store.Store, name string, unlink bool) (string, error) {
 	u, err := db.UserByName(ctx, name)
 	if err != nil {
 		return "", err
 	}
 	password := randomPassword()
-	return password, db.ResetLogin(ctx, u.ID, hashPassword(password))
+	return password, db.ResetLogin(ctx, u.ID, hashPassword(password), unlink)
 }
 
 // StartTOTP erzeugt ein Geheimnis. Aktiv wird es erst mit ConfirmTOTP.
@@ -447,8 +447,13 @@ func (s *Service) SetAdmin(ctx context.Context, admin store.User, password, id s
 }
 
 // ResetUser hilft jemandem, der nicht mehr hineinkommt: neues Passwort, zweiter Faktor aus, alle Geräte abgemeldet.
+// Pocket ID wird gelöst, außer die Anmeldung mit Passwort ist abgeschaltet: Dann käme man gar nicht mehr hinein.
 func (s *Service) ResetUser(ctx context.Context, admin store.User, password, id string) (string, error) {
 	if err := s.confirmFor(ctx, admin, password, id); err != nil {
+		return "", err
+	}
+	unlink, err := s.PasswordLogin(ctx)
+	if err != nil {
 		return "", err
 	}
 	fresh := randomPassword()
@@ -456,7 +461,7 @@ func (s *Service) ResetUser(ctx context.Context, admin store.User, password, id 
 	if err != nil {
 		return "", err
 	}
-	return fresh, s.db.ResetLogin(ctx, id, hash)
+	return fresh, s.db.ResetLogin(ctx, id, hash, unlink)
 }
 
 func randomPassword() string { return strings.ToLower(group(rand.Text()[:20])) }

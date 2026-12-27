@@ -196,6 +196,42 @@ func TestOIDCLinkBelongsToUser(t *testing.T) {
 	wantErr(t, err, store.ErrIdentityTaken)
 }
 
+// Nach dem Zurücksetzen darf eine fremde Verknüpfung nicht weiter hineinführen.
+func TestResetRemovesLink(t *testing.T) {
+	o := withOIDC(t, nil)
+	ctx := t.Context()
+	o.link()
+	if _, err := ResetPassword(ctx, o.s.db, "Erika", true); err != nil {
+		t.Fatal(err)
+	}
+	_, err := o.login(nil)
+	wantErr(t, err, ErrOIDCUnknown)
+}
+
+func TestAdminResetAndLink(t *testing.T) {
+	for _, passwordOff := range []bool{false, true} {
+		o := withOIDC(t, nil)
+		ctx := t.Context()
+		o.link()
+		token, _, _ := o.s.Invite(ctx, o.admin)
+		max, err := o.s.AcceptInvite(ctx, token, "Max", goodPassword, home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := o.s.db.LinkIdentity(ctx, o.s.oidc.cfg.Issuer, "sub-max", max.ID, o.s.now()); err != nil {
+			t.Fatal(err)
+		}
+		o.s.passwordOff = passwordOff
+		if _, err := o.s.ResetUser(ctx, o.admin, goodPassword, max.ID); err != nil {
+			t.Fatal(err)
+		}
+		// Ohne Passwort-Login ist die Verknüpfung der einzige Weg hinein und bleibt.
+		if linked, err := o.s.OIDCLinked(ctx, max.ID); err != nil || linked != passwordOff {
+			t.Errorf("Passwort-Login aus = %v: verknüpft = %v, %v", passwordOff, linked, err)
+		}
+	}
+}
+
 func TestPasswordLoginOff(t *testing.T) {
 	o := withOIDC(t, nil)
 	ctx := t.Context()
