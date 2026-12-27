@@ -1,6 +1,9 @@
 package training
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 // CardioType ist die Art einer Ausdauereinheit.
 type CardioType string
@@ -19,6 +22,30 @@ func (t CardioType) Valid() bool {
 		return true
 	}
 	return false
+}
+
+// Similar sagt, ob zwei Arten dieselbe Einheit meinen können. Ob ein Lauf auf dem Laufband war, weiß nicht jede Quelle.
+func (t CardioType) Similar(o CardioType) bool {
+	indoor := func(t CardioType) CardioType {
+		if t == CardioTreadmill {
+			return CardioRun
+		}
+		return t
+	}
+	return indoor(t) == indoor(o)
+}
+
+// Overlap sagt, ob sich zwei Einheiten mindestens zur Hälfte der kürzeren überschneiden. Dann ist es dieselbe.
+func Overlap(a time.Time, aS int, b time.Time, bS int) bool {
+	start, end := a, a.Add(time.Duration(aS)*time.Second)
+	if b.After(start) {
+		start = b
+	}
+	if e := b.Add(time.Duration(bS) * time.Second); e.Before(end) {
+		end = e
+	}
+	common := end.Sub(start)
+	return common > 0 && 2*common >= time.Duration(min(aS, bS))*time.Second
 }
 
 // Speed ist das berechnete Tempo. Je Art zählt eine andere Angabe, die andere ist 0.

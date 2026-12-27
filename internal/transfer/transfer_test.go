@@ -512,3 +512,74 @@ func FuzzParse(f *testing.F) {
 		}
 	})
 }
+
+// Was die Uhr liefert, hat eine eigene Kennung. Wiederholen ergibt nichts Doppeltes, Angepasstes bleibt.
+func TestCardioFromDevice(t *testing.T) {
+	entry := func(id, start, kind, more string) string {
+		return `{"source":"apple_health","source_id":"` + id + `","date":"2030-01-10","start":"2030-01-10T` + start + `:00Z","type":"` + kind + `","duration_min":30` + more + `}`
+	}
+	file := func(entries ...string) string {
+		return `{"format":"gymdeck","version":1,"cardio":[` + strings.Join(entries, ",") + `]}`
+	}
+	a, b := entry("a", "08:00", "run", `,"distance_km":5,"avg_hr":140`), entry("b", "18:00", "other", `,"note":"Gehen"`)
+	p, all := build(t, file(a, b), store.State{}, nil)
+	c := choose(t, p, all).Cardio
+	if len(c) != 2 || c[0].Source != "apple_health" || *c[0].SourceID != "a" || p.Entries[0].Name != "" || p.Entries[1].Name != "Gehen" {
+		t.Fatalf("%+v %+v", c, p.Entries)
+	}
+
+	// Andere Reihenfolge, dazu Neues: Bekanntes bleibt gleich, auch mit eigener Notiz und Art.
+	c[0].Type, c[0].Note = training.CardioTreadmill, "müde"
+	s := store.State{Cardio: c}
+	p, _ = build(t, file(entry("c", "06:00", "run", ""), b, a), s, nil)
+	if got := []Status{p.Entries[0].Status, p.Entries[1].Status, p.Entries[2].Status}; !slices.Equal(got, []Status{StatusNew, StatusSame, StatusSame}) || p.Entries[0].SameDay {
+		t.Fatalf("%+v", p.Entries)
+	}
+	// Der eigene Export kennt dieselbe Einheit unter ihrer ID.
+	p, _ = build(t, exported(t, s), s, nil)
+	if p.Entries[0].Status != StatusSame || p.Entries[1].Status != StatusSame {
+		t.Fatalf("%+v", p.Entries)
+	}
+	// Ein anderes Konto mit denselben Kennungen aus einem fremden Export: Es bleibt bei einem Eintrag.
+	other := slices.Clone(c)
+	other[0].ID, other[1].ID = uid(400), uid(401)
+	if p, _ = build(t, exported(t, store.State{Cardio: other}), s, nil); p.Entries[0].Key != c[0].ID || p.Entries[0].Status != StatusSame {
+		t.Fatalf("%+v", p.Entries)
+	}
+
+	for name, broken := range map[string]string{
+		"doppelt":       file(a, a),
+		"ohne Herkunft": file(strings.Replace(a, "apple_health", "import", 1)),
+		"fremde Quelle": file(strings.Replace(a, "apple_health", "sonstwas", 1)),
+		"Steuerzeichen": file(strings.Replace(a, `"a"`, `"a\u0000"`, 1)),
+	} {
+		if p, _ := build(t, broken, store.State{}, nil); len(p.Problems) == 0 {
+			t.Error(name)
+		}
+	}
+}
+
+// Von Hand Eingetragenes am selben Tag: ohne Uhrzeit vielleicht dasselbe, sonst entscheidet die Überschneidung.
+func TestDeviceMeetsOwnEntries(t *testing.T) {
+	at := func(h, m int) *time.Time { x := time.Date(2030, 1, 10, h, m, 0, 0, time.UTC); return &x }
+	half := 1800
+	for name, c := range map[string]struct {
+		own  store.Cardio
+		want bool
+	}{
+		"ohne Uhrzeit":     {store.Cardio{Type: training.CardioRun, DurationS: &half}, true},
+		"Laufband":         {store.Cardio{Type: training.CardioTreadmill, DurationS: &half}, true},
+		"andere Art":       {store.Cardio{Type: training.CardioBike, DurationS: &half}, false},
+		"überschneidet":    {store.Cardio{Type: training.CardioRun, StartedAt: at(8, 15), DurationS: &half}, true},
+		"knapp zu wenig":   {store.Cardio{Type: training.CardioRun, StartedAt: at(8, 16), DurationS: &half}, false},
+		"andere Tageszeit": {store.Cardio{Type: training.CardioRun, StartedAt: at(18, 0), DurationS: &half}, false},
+		"gelöscht":         {store.Cardio{Type: training.CardioRun, DurationS: &half, Deleted: true}, false},
+	} {
+		c.own.ID, c.own.Date, c.own.Source = uid(500), "2030-01-10", "manual"
+		p, _ := build(t, `{"format":"gymdeck","version":1,"cardio":[{"source":"apple_health","source_id":"a","date":"2030-01-10","start":"2030-01-10T08:00:00Z","type":"run","duration_min":30}]}`,
+			store.State{Cardio: []store.Cardio{c.own}}, nil)
+		if e := p.Entries[0]; e.Status != StatusNew || e.SameDay != c.want {
+			t.Errorf("%s: %+v", name, e)
+		}
+	}
+}

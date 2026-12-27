@@ -20,16 +20,17 @@ type Cardio struct {
 	AvgHR     *int
 	MaxHR     *int
 	Note      string
-	Source    string // leer = von Hand
+	Source    string  // leer = von Hand
+	SourceID  *string // Kennung bei der Quelle, je Quelle eindeutig
 	Deleted   bool
 	CreatedAt time.Time
 }
 
 func (c *Cardio) fields() []any {
-	return []any{&c.ID, &c.Type, &c.Date, optionalTimeScan{&c.StartedAt}, &c.DurationS, &c.DistanceM, &c.AvgHR, &c.MaxHR, &c.Note, &c.Source, &c.Deleted, timeScan{&c.CreatedAt}}
+	return []any{&c.ID, &c.Type, &c.Date, optionalTimeScan{&c.StartedAt}, &c.DurationS, &c.DistanceM, &c.AvgHR, &c.MaxHR, &c.Note, &c.Source, &c.SourceID, &c.Deleted, timeScan{&c.CreatedAt}}
 }
 
-const cardioColumns = `id, type, local_date, started_at, duration_s, distance_m, avg_hr, max_hr, note, source, deleted, created_at`
+const cardioColumns = `id, type, local_date, started_at, duration_s, distance_m, avg_hr, max_hr, note, source, source_id, deleted, created_at`
 
 // Cardio liefert die neuesten Einheiten ohne gelöschte.
 func (s *Store) Cardio(ctx context.Context, userID string, limit, offset int) ([]Cardio, error) {
@@ -52,11 +53,11 @@ func saveCardio(ctx context.Context, tx *sql.Tx, userID string, c Cardio) error 
 	if _, err := owned(ctx, tx, "cardio", "user_id", c.ID, userID, userID); err != nil {
 		return err
 	}
-	_, err := tx.ExecContext(ctx, `INSERT INTO cardio (user_id, `+cardioColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+	_, err := tx.ExecContext(ctx, `INSERT INTO cardio (user_id, `+cardioColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
 		ON CONFLICT (id) DO UPDATE SET type = excluded.type, local_date = excluded.local_date, started_at = excluded.started_at,
 			duration_s = excluded.duration_s, distance_m = excluded.distance_m, avg_hr = excluded.avg_hr, max_hr = excluded.max_hr,
 			note = excluded.note, deleted = 0`,
-		userID, c.ID, c.Type, c.Date, optionalTime(c.StartedAt), c.DurationS, c.DistanceM, c.AvgHR, c.MaxHR, c.Note, cmp.Or(c.Source, "manual"), stampUTC(c.CreatedAt))
+		userID, c.ID, c.Type, c.Date, optionalTime(c.StartedAt), c.DurationS, c.DistanceM, c.AvgHR, c.MaxHR, c.Note, cmp.Or(c.Source, "manual"), c.SourceID, stampUTC(c.CreatedAt))
 	return err
 }
 

@@ -120,10 +120,12 @@ type Cardio struct {
 	MaxHR       *int       `json:"max_hr,omitempty"`
 	Note        string     `json:"note,omitempty"`
 	Source      string     `json:"source,omitempty"`
+	SourceID    string     `json:"source_id,omitempty"` // Kennung bei der Quelle, ersetzt die ID
 	Created     *time.Time `json:"created,omitempty"`
 
-	line  int
-	start *time.Time
+	line   int
+	start  *time.Time
+	device bool // ohne eigene ID, kommt von einem Gerät
 }
 
 // seconds ist die Dauer in ganzen Sekunden.

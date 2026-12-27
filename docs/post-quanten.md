@@ -14,7 +14,7 @@ Signaturen bleiben klassisch, das ist aber erst ein Problem, wenn es solche Rech
 | VPS → mgmt01 (NetBird-Tunnel) | WireGuard, ML-KEM nur falls eingeschaltet | **Ungeprüft, bis dahin als Nein behandeln** | NetBird ist laut Marco auf 0.85 und könnte ML-KEM. Es ist standardmäßig aus, die Einstellung ist nicht geprüft |
 | mgmt01 → gymdeck (docker02:8095) | keiner, HTTP | **Unverschlüsselt** | nur im Heimnetz |
 | gymdeck → Pocket ID | X25519MLKEM768 | **Ja** | Server geprüft an `id.netvrkit.de`; Go bietet es ab 1.24 von sich aus an |
-| Health Auto Export → gymdeck | wie iPhone → Proxy | **Ungeprüft** | hängt von der App und iOS ab |
+| Kurzbefehl am iPhone → gymdeck (geplant) | wie iPhone → Proxy | **Ungeprüft** | hängt von der App Kurzbefehle und iOS ab |
 | docker02 → ghcr.io | X25519 (klassisch) | **Nein** | geprüft, der Server bietet den Hybrid nicht an. Dort laufen nur Programm-Images, keine Trainingsdaten |
 | Forgejo → GitHub (Mirror) | X25519 (klassisch) | **Nein** | `github.com` geprüft, HTTPS bietet den Hybrid nicht an. Betrifft Quellcode und Mirror-Token |
 | docker02 → Pushover | X25519MLKEM768 | **Ja, wenn curl dort es anbietet** | Server geprüft, docker02 nicht |

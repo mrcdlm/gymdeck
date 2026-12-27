@@ -1,7 +1,9 @@
 <script lang="ts">
   import { ApiError, message } from './api'
-  import { longDate } from './format'
+  import { addMonths } from './dates'
+  import { longDate, today } from './format'
   import { gym, sync } from './gym.svelte'
+  import { type Health, healthFile, isZip, readHealth, skippedText } from './health'
   import { authed, refresh } from './session.svelte'
   import { count, countEntries, doneText, entryText, fileName, groups, type Preview, select } from './transfer'
 
@@ -17,6 +19,12 @@
   let mapping = $state<Record<string, string>>({})
   let chosen = $state.raw<ReadonlySet<string>>(new Set())
   let programs = $state(true)
+
+  /** Export aus Apple Health. Er bleibt auf dem Gerät, file enthält nur den Teil für gymdeck. */
+  let health = $state.raw<Health | null>(null)
+  /** Übernommen wird ab diesem Tag. */
+  let from = $state('')
+  let percent = $state<number | null>(null)
 
   const exercises = $derived(gym.overview?.exercises ?? [])
   const same = $derived(preview?.entries.filter((e) => e.status === 'same') ?? [])
@@ -94,7 +102,7 @@
   }
 
   function reset() {
-    file = preview = null
+    file = preview = health = null
     mapping = {}
     chosen = new Set()
     programs = true
@@ -106,10 +114,26 @@
       const source = input?.files?.[0]
       if (!source) return
       reset()
+      if (await isZip(source)) {
+        percent = 0
+        try {
+          health = await readHealth(source, (share) => (percent = Math.floor(share * 100)))
+        } finally {
+          percent = null
+        }
+        from = `${addMonths(today().slice(0, 7), -3)}-01`
+        await lookAtHealth()
+        return
+      }
       // Gleich lesen: iOS gibt eine Datei aus der Cloud später evtl. nicht mehr her.
       file = new File([await source.arrayBuffer()], source.name)
       await look()
     })
+
+  async function lookAtHealth() {
+    file = new File([healthFile(health!, from)], 'apple-health.json')
+    await look()
+  }
 
   function assign(name: string, id: string) {
     mapping[name] = id
@@ -160,13 +184,43 @@
 
 <section class="glass card" aria-labelledby="import">
   <h2 id="import">Import</h2>
-  <p>Wähle eine JSON- oder CSV-Datei. Vor dem Übernehmen siehst du genau, was passiert.</p>
+  <p>Wähle eine JSON- oder CSV-Datei oder den Export aus Apple Health (ZIP). Vor dem Übernehmen siehst du genau, was passiert.</p>
   <label>
     Datei
-    <input type="file" accept=".json,.csv,application/json,text/csv" bind:this={input} onchange={open} disabled={busy} />
+    <input type="file" accept=".json,.csv,.zip,application/json,text/csv,application/zip" bind:this={input} onchange={open} disabled={busy} />
   </label>
-  {#if busy}<p role="status">Moment …</p>{/if}
+  {#if percent !== null}
+    <progress max="100" value={percent} aria-label="Export wird gelesen"></progress>
+    <p>Der Export wird auf diesem Gerät gelesen: {percent} %. Lass gymdeck so lange geöffnet.</p>
+  {:else if busy}<p role="status">Moment …</p>{/if}
+  <details>
+    <summary>So exportierst du aus Apple Health</summary>
+    <ol>
+      <li>Öffne am iPhone die App Health und tippe oben rechts auf dein Profilbild.</li>
+      <li>Tippe ganz unten auf „Alle Gesundheitsdaten exportieren“. Das kann ein paar Minuten dauern.</li>
+      <li>Wähle „In Dateien sichern“ und danach hier die ZIP-Datei aus.</li>
+      <li>Lösche die ZIP-Datei anschließend wieder, sie enthält alle deine Gesundheitsdaten.</li>
+    </ol>
+    <p>gymdeck liest die Datei nur auf deinem Gerät. Übertragen werden nur die Ausdauer-Workouts.</p>
+  </details>
 </section>
+
+{#if health}
+  <section class="glass card" aria-labelledby="health">
+    <h2 id="health">Apple Health</h2>
+    <label>
+      Übernehmen ab
+      <input type="date" bind:value={from} max={today()} required disabled={busy} onchange={() => from && run(lookAtHealth)} />
+    </label>
+    {#if preview && !preview.entries.length && !preview.problems.length}<p>Ab diesem Tag gibt es keine Ausdauer-Workouts.</p>{/if}
+    {#if skippedText(health, from).length}
+      <p>Nicht übernommen werden:</p>
+      <ul class="rows">
+        {#each skippedText(health, from) as text (text)}<li><span>{text}</span></li>{/each}
+      </ul>
+    {/if}
+  </section>
+{/if}
 
 {#if preview}
   {#if preview.problems.length}
@@ -198,7 +252,7 @@
     </section>
   {/if}
 
-  {#if !preview.problems.length}
+  {#if !preview.problems.length && !(health && !preview.entries.length)}
     <section class="glass card" aria-labelledby="vorschau">
       <h2 id="vorschau">Vorschau</h2>
       {#each preview.notes as note, i (i)}<p class="hint">{note}</p>{/each}
@@ -249,6 +303,19 @@
 {/if}
 
 <style>
+  progress {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  details {
+    width: 100%;
+  }
+  ol {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding-left: 22px;
+  }
   input[type='file']::file-selector-button {
     margin-right: 10px;
     padding: 4px 12px;

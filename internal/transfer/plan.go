@@ -169,10 +169,23 @@ func (b *builder) assignIDs() {
 			}
 		}
 	}
+	bySource := map[string]string{} // Kennung bei der Quelle → ID
+	for _, c := range b.state.Cardio {
+		if c.SourceID != nil {
+			bySource[c.Source+"\x00"+*c.SourceID] = c.ID
+		}
+	}
 	numbers := map[string]int{} // laufende Nummer am Tag
 	for i := range b.Cardio {
 		c := &b.Cardio[i]
-		if c.ID == "" {
+		if c.SourceID != "" {
+			c.device = c.ID == ""
+			if known := bySource[c.Source+"\x00"+c.SourceID]; known != "" {
+				c.ID = known
+			} else if c.device || b.foreign[c.ID] {
+				c.ID = b.derive("cardio", c.Source, c.SourceID)
+			}
+		} else if c.ID == "" {
 			key := c.Date + "\x00" + c.Type
 			numbers["cardio"+key]++
 			c.ID = b.derive("cardio", key, strconv.Itoa(numbers["cardio"+key]))
@@ -416,6 +429,16 @@ func (b *builder) matchCardio() []cardioCandidate {
 			StartedAt: cmp.Or(c.start, old.StartedAt), DurationS: cmp.Or(c.seconds(), old.DurationS), DistanceM: cmp.Or((*int)(c.DistanceKm), old.DistanceM),
 			AvgHR: cmp.Or(c.AvgHR, old.AvgHR), MaxHR: cmp.Or(c.MaxHR, old.MaxHR),
 		}}
+		if c.SourceID != "" {
+			x.SourceID = &c.SourceID
+		}
+		if known && c.device {
+			x.Type, x.Note = old.Type, old.Note // hat der Benutzer vielleicht angepasst
+		}
+		name := ""
+		if x.Type == training.CardioOther {
+			name = x.Note
+		}
 		switch {
 		case known && old.Deleted:
 			x.status = StatusDeleted
@@ -426,14 +449,25 @@ func (b *builder) matchCardio() []cardioCandidate {
 			x.status = StatusChanged
 		}
 		b.preview.Entries = append(b.preview.Entries, Entry{
-			Key: c.ID, Kind: KindCardio, Date: c.Date, Status: x.status, Type: x.Type, DurationS: x.DurationS, DistanceM: x.DistanceM,
+			Key: c.ID, Kind: KindCardio, Date: c.Date, Status: x.status, Name: name, Type: x.Type, DurationS: x.DurationS, DistanceM: x.DistanceM,
 			SameDay: x.status == StatusNew && slices.ContainsFunc(b.state.Cardio, func(o store.Cardio) bool {
-				return !o.Deleted && o.Date == c.Date && o.Type == x.Type && !inFile[o.ID]
+				return !o.Deleted && !inFile[o.ID] && maybeSame(o, x.Cardio)
 			}),
 		})
 		out = append(out, x)
 	}
 	return out
+}
+
+// maybeSame: Mit Beginn und Dauer entscheidet die Überschneidung, sonst der Tag.
+func maybeSame(a, b store.Cardio) bool {
+	if !a.Type.Similar(b.Type) {
+		return false
+	}
+	if a.StartedAt != nil && b.StartedAt != nil && a.DurationS != nil && b.DurationS != nil {
+		return training.Overlap(*a.StartedAt, *a.DurationS, *b.StartedAt, *b.DurationS)
+	}
+	return a.Date == b.Date
 }
 
 func same(a, b *int) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }

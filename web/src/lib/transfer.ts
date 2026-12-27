@@ -18,7 +18,7 @@ interface Base {
 export type PreviewEntry = Base &
   (
     | { kind: 'workout'; name?: string; exercises?: number; sets?: number }
-    | { kind: 'cardio'; type: CardioType; durationS?: number; distanceM?: number }
+    | { kind: 'cardio'; /** nur bei Sonstigem, z. B. „Gehen“ */ name?: string; type: CardioType; durationS?: number; distanceM?: number }
     | { kind: 'weight'; weightG: number }
   )
 
@@ -62,7 +62,7 @@ export function entryText(e: PreviewEntry): string {
   if (e.kind === 'weight') return `Körpergewicht · ${kg(e.weightG)} kg`
   if (e.kind === 'cardio') {
     const { durationS = null, distanceM = null } = e
-    return [types[e.type], cardioText({ durationS, distanceM, avgHr: null, maxHr: null, paceS: 0, perM: 0, perHM: 0 })].join(' · ')
+    return [e.name || types[e.type], cardioText({ durationS, distanceM, avgHr: null, maxHr: null, paceS: 0, perM: 0, perHM: 0 })].join(' · ')
   }
   return `${e.name ?? ''} · ${count(e.exercises ?? 0, 'Übung', 'Übungen')}, ${count(e.sets ?? 0, 'Satz', 'Sätze')}`
 }

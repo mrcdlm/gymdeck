@@ -19,14 +19,14 @@ Weitere Dokumente (bei Bedarf lesen):
 | 1 Login | gebaut, Sicherheits-Review gemacht | Pocket ID einrichten und den Login damit am iPhone testen |
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
-| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0) | Health Auto Export, Dubletten-Regel zwischen Quellen |
+| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus dem Export von Apple Health einlesen (0.7.0, noch nicht veröffentlicht) | am echten iPhone testen, danach Kurzbefehl zum automatischen Senden |
 | 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | – |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
 1. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
    Bis dahin ist gymdeck nur im Heimnetz erreichbar.
-2. **Health Auto Export** (Rest von Phase 4).
+2. **Kurzbefehl für Apple Health** (Rest von Phase 4). Keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -59,7 +59,7 @@ Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Ar
 /internal/store       SQLite, Migrationen, Abfragen
 /internal/auth        Passwort, TOTP, Sitzungen, OIDC, API-Tokens
 /internal/training    Fachregeln: Progression, 1RM, Volumen, Heatmap (reine Funktionen ohne DB)
-/internal/ingest      Datenquellen: healthautoexport, später garmin
+/internal/ingest      Datenquellen: Kurzbefehl, später garmin (gibt es noch nicht)
 /internal/transfer    Import und Export
 /internal/api         HTTP-Handler, Middleware
 /internal/fakeidp     nachgebauter OIDC-Anbieter, nur für Tests
@@ -269,7 +269,7 @@ Jede Phase endet lauffähig und mit erfüllter Abnahme.
 | **1 Login → 0.1.0** | Einrichtungscode, Passwort, TOTP, Benutzer, Sitzungen, danach OIDC | Beide Wege am echten iPhone in der installierten App getestet. **Sicherheits-Review, erst danach öffentlich** |
 | **2 Training → 0.2.0** | Übungen, Programme, Eintragen, Ziele, Timer, offline | Ganzes Training im Flugmodus eingetragen und danach vollständig übertragen |
 | **3 Import/Export** | JSON und CSV mit Vorschau, Übernahme der Daten seit 08.12.2026 | Zweimal importieren ergibt keine Dubletten; Export und Import in eine leere DB ergibt denselben Stand |
-| **4 Gesundheitsdaten** | Ausdauer-Log, Körpergewicht, Health Auto Export | Ein Workout der Uhr erscheint ohne Zutun, nichts doppelt |
+| **4 Gesundheitsdaten** | Ausdauer-Log, Körpergewicht, Apple Health | Ein Workout der Uhr erscheint ohne Zutun, nichts doppelt |
 | **5 Auswertung** | 1RM, Volumen, Heatmap, Kalender, Übersicht | Testfälle oben erfüllt, Übersicht entspricht der Vorlage |
 | **6 Garmin direkt** | Abruf über die Garmin Personal API | Erst wenn eine Garmin-Uhr da ist |
 

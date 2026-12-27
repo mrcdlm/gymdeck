@@ -6,7 +6,7 @@
 |---|---|---|
 | Von Hand | Web-App | 2 und 4 |
 | Alte Daten seit 08.12.2026 | Import (JSON oder CSV) | 3 |
-| Apple Health | App „Health Auto Export“ schickt an gymdeck | 4 |
+| Apple Health | Export aus der App Health, später dazu ein Kurzbefehl | 4 |
 | Garmin über Apple Health | Garmin Connect schreibt in Apple Health, weiter wie oben | 4, ohne eigenen Code |
 | Garmin direkt | gymdeck ruft die Garmin Personal API ab | 6 |
 
@@ -25,37 +25,34 @@ Alle Quellen schreiben in dieselben Tabellen. Eine neue Quelle ist nur ein weite
 3. Krafttraining der Uhr, das sich mit einem gymdeck-Training überschneidet, ergänzt dort Puls und Dauer und erscheint nicht
    zusätzlich als Ausdauer.
 
-## Apple Health über „Health Auto Export“
-iOS gibt Gesundheitsdaten nur an Apps auf dem iPhone, nicht an Webseiten. Deshalb braucht es eine App, die sie weiterschickt.
+## Apple Health
+iOS gibt Gesundheitsdaten nur an Apps auf dem iPhone, nicht an Webseiten. **Es sollen keine Kosten entstehen und keine fremden Apps
+nötig sein.** Deshalb gibt es zwei Wege nur mit dem, was iOS mitbringt. „Health Auto Export“ ist raus, automatisches Senden kostet dort Geld.
 
-**Endpunkt:** `POST /api/ingest/health-auto-export` mit `Authorization: Bearer <Token>`. Das Token erzeugst du in gymdeck unter
-Einstellungen, es wird einmal angezeigt.
+### Weg 1: Export aus der App Health (gebaut)
+Health → Profilbild → „Alle Gesundheitsdaten exportieren“ → in Dateien sichern → in gymdeck unter Einstellungen → Export und Import wählen.
 
-**In der App einrichten:** zwei Automationen vom Typ *REST API*, eine für Workouts und eine für Gesundheitswerte.
+- **Die ZIP-Datei bleibt auf dem Gerät.** Der Browser liest sie stückweise (`zip.ts`, `health.ts`) und schickt nur Ausdauer-Workouts im
+  Austauschformat an die übliche Vorschau. Gewicht, Puls-Einzelwerte, Schlaf usw. verlassen das Gerät nie. So ist es gewünscht.
+- Vorausgewählt sind die letzten drei Monate, das Datum lässt sich ändern.
+- **Kennung:** Der Export enthält keine IDs. `source_id` ist deshalb Beginn in UTC plus Art, z. B. `2026-01-05T17:30:00Z/Running`.
+  Art und Notiz gehören nach dem ersten Import dem Benutzer, ein weiterer Import ändert sie nicht.
+- **Nicht übernommen, aber gezählt und angezeigt:** Krafttraining (steht in gymdeck), Yoga und Ähnliches, unter einer Minute, Unlesbares
+  und dieselbe Einheit aus einer zweiten App (es bleibt die mit Puls).
+- Laufen in Räumen (`HKIndoorWorkout`) ist Laufband. Was keine eigene Art hat, ist „Sonstige“ mit dem Namen als Notiz.
 
-| Einstellung | Wert |
-|---|---|
-| URL | `https://gymdeck.netvrkit.de/api/ingest/health-auto-export` |
-| HTTP Header | `Authorization` = `Bearer <Token>` |
-| Format | JSON, Export Version 2 |
-| Zeitraum | Since Last Sync |
-| Batch Requests | an |
-| Gesundheitswerte | Ruhepuls, HRV, Schlaf, Gewicht |
+**Format:** Apple dokumentiert es nicht. Geprüft an fremden Parsern und Beispielen, noch nicht an einem echten Export.
+- Der Name hängt von der Sprache ab (`export.xml`, `Export.xml`, `导出.xml`). Genommen wird die größte XML-Datei außer `*_cda.xml`.
+- Der Kopf (DTD) ist seit iOS 16 fehlerhaft, strenge XML-Parser brechen ab. Entpackt sind 200 MB bis über 1 GB üblich.
+- Puls und Strecke stehen in `WorkoutStatistics` (`average`, `maximum`, `sum`, `unit`), in alten Exporten die Strecke in `totalDistance`.
 
-**Format laut Doku** (vor der Umsetzung mit einem echten Export abgleichen):
-- Workouts: Pflichtfelder `id`, `name`, `start`, `end`, `duration` (Sekunden). Optional z. B. `distance` und `avgHeartRate`
-  als `{qty, units}`, dazu `heartRate.avg`. Alles Optionale darf fehlen.
-- Werte: `metrics[]` mit `name`, `units`, `data[]`. Schlaf heißt `sleep_analysis` und kommt in Stunden.
-- Datum: `yyyy-MM-dd HH:mm:ss Z`.
-- **Einheiten immer aus `units` lesen**, Strecken kommen je nach Einstellung in Kilometern, Meilen oder Yards.
-- Die Schreibweise der Namen für Ruhepuls, HRV und Gewicht steht nicht auf der geprüften Doku-Seite. Unbekannte Namen
-  speichern und anzeigen, nicht verwerfen.
+### Weg 2: Kurzbefehl (geplant)
+Apples App Kurzbefehle kann beim Start und Ende eines Workouts der Apple Watch von selbst laufen. Workouts selbst liest sie laut mehreren
+Berichten nicht, wohl aber einzelne Messwerte (Puls, Strecke). Auch hier geht es nur um Ausdauer. gymdeck setzt daraus die Einheit zusammen.
 
-**Grenzen**
-- iOS bestimmt, wann die App im Hintergrund läuft. Das Intervall ist ein Wunsch, keine Zusage.
-- Bei gesperrtem iPhone sind Gesundheitsdaten nicht lesbar. Hintergrundaktualisierung muss an, Stromsparmodus aus sein.
-- Hintergrund-Automationen brauchen laut Drittquelle die kostenpflichtige Version. Preis vor dem Kauf im App Store prüfen.
-- Ein Größenlimit im NetBird Proxy ist nicht dokumentiert. Mit einem großen Export testen, sonst kleinere Zeiträume senden.
+- Eigener Endpunkt mit Token je Benutzer, das nur Daten anliefern darf. Braucht eine Migration.
+- Bei gesperrtem iPhone sind Gesundheitsdaten nicht lesbar. Der Kurzbefehl schickt daher immer die letzten Tage, gymdeck übernimmt nur Neues.
+- Beginn und Ende sind nur ungefähr. Einträge aus Weg 1 und 2 finden über die Überschneidung zusammen.
 - gymdeck zeigt je Quelle „zuletzt empfangen“, damit ein Ausfall auffällt.
 
 ## Garmin
@@ -81,7 +78,7 @@ Export und Import nutzen dasselbe Format. Damit ist der Export zugleich ein lesb
 Transaktion. Unbekannte Übungen ordnet man in der Vorschau zu oder legt sie an.
 
 **Mehrfach importieren ist sicher:** Einträge werden über `id` erkannt. Fehlt sie, dient ein Fingerabdruck aus Datum, Einheit und
-laufender Nummer am Tag, bei Ausdauer aus Datum, Art und laufender Nummer. Beim Körpergewicht zählt das Datum.
+laufender Nummer am Tag, bei Ausdauer aus Datum, Art und laufender Nummer. Einheiten von einem Gerät haben stattdessen `source` und `source_id`. Beim Körpergewicht zählt das Datum.
 
 ### JSON
 Im Austauschformat stehen lesbare Einheiten (kg, km, Minuten), gespeichert wird in Gramm, Metern und Sekunden.
@@ -126,7 +123,7 @@ damals (`target`). Am einfachsten sieht man das vollständige Format an einem ei
 - `cardio`: `type` ist `run`, `treadmill`, `bike`, `swim` oder `other`. Dauer oder Strecke ist Pflicht, `start`, `avg_hr`, `max_hr` und `note` nicht.
 - `body_weight`: höchstens ein Wert je Tag. Er ersetzt den von Hand eingetragenen nur, wenn man ihn in der Vorschau auswählt.
 
-**Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training oder eine Einheit derselben Art, weicht der Stand ab oder wurde
+**Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training oder eine Einheit derselben Art (mit Uhrzeiten: mindestens zur Hälfte überschnitten), weicht der Stand ab oder wurde
 der Eintrag in gymdeck gelöscht, entscheidet man selbst. Vorhandene Übungen und Programme ändert ein Import nie.
 Eine Datei darf 16 MB groß sein, das reicht für mehr als 20 Jahre Training.
 
@@ -154,7 +151,8 @@ Die Daten seit dem 08.12.2026 kamen aus einer ausfüllbaren PDF und einem Screen
 **PDF und JSON mit echten Werten kommen nie ins Repo.**
 
 ## Quellen
-- [Health Auto Export: REST API](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/),
-  [Workouts](https://help.healthyapps.dev/en/health-auto-export/export-format/workouts/),
-  [Gesundheitswerte](https://help.healthyapps.dev/en/health-auto-export/export-format/health-metrics/)
+- Export aus Apple Health: [Beispiel mit Puls und Strecke](https://stanislas.blog/2025/02/training-vitals-correlation-apple-health-python/),
+  [Dateinamen je Sprache](https://github.com/EnriqueNeyra/syntropy-health/issues/96),
+  [fehlerhafter Kopf seit iOS 16](https://www.healthexport.dev/blog/fix-apple-health-export-xml-parse-errors-complete-guide)
+- Kurzbefehle: [keine Workouts lesbar, Automation bei Start und Ende](https://github.com/victortrinh/hybrid-workout/pull/36)
 - [Garmin Personal API FAQ](https://developer.garmin.com/gc-developer-program/personal/personal-faq/)

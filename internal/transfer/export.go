@@ -66,6 +66,9 @@ func Export(s store.State, now time.Time) File {
 			km := Km(*c.DistanceM)
 			out.DistanceKm = &km
 		}
+		if c.SourceID != nil {
+			out.SourceID = *c.SourceID
+		}
 		f.Cardio = append(f.Cardio, out)
 	}
 	for _, w := range s.Weights {

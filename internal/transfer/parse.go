@@ -494,6 +494,7 @@ func (p *Parsed) check(now time.Time) {
 			number(line, what, *n, low, high)
 		}
 	}
+	sourceIDs := map[string]bool{}
 	for i := range p.Cardio {
 		c := &p.Cardio[i]
 		id(c.line, c.ID)
@@ -518,7 +519,19 @@ func (p *Parsed) check(now time.Time) {
 			p.problem(c.line, "Der Durchschnittspuls liegt über dem Höchstpuls")
 		}
 		text(c.line, "Notiz", &c.Note, 0, 2000)
-		source(c.line, c.Source)
+		if c.Source != "apple_health" {
+			source(c.line, c.Source)
+		}
+		if c.SourceID != "" {
+			text(c.line, "source_id", &c.SourceID, 1, 200)
+			if c.Source != "apple_health" {
+				p.problem(c.line, "Zu source_id gehört eine passende Herkunft")
+			}
+			if sourceIDs[c.SourceID] {
+				p.problem(c.line, "%q kommt doppelt vor", cut(c.SourceID))
+			}
+			sourceIDs[c.SourceID] = true
+		}
 		c.start = p.moment(c.line, c.Date, c.Start)
 	}
 	weighed := map[string]bool{}
