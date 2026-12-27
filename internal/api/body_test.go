@@ -119,19 +119,22 @@ func TestBodyWeight(t *testing.T) {
 	save("2026-01-12", 80000)
 	want := `{"entries":[` +
 		`{"changeG":-500,"days":[{"date":"2026-01-12","weightG":80000}],"meanG":80000,"monday":"2026-01-12"},` +
-		`{"changeG":null,"days":[{"date":"2026-01-11","weightG":80000},{"date":"2026-01-05","weightG":81000}],"meanG":80500,"monday":"2026-01-05"}],"more":false}`
+		`{"changeG":null,"days":[{"date":"2026-01-11","weightG":80000},{"date":"2026-01-05","weightG":81000}],"meanG":80500,"monday":"2026-01-05"}],"more":false,"trend":null}`
 	if got := weeks(d); got != want {
 		t.Fatalf("\n%s\n%s", got, want)
 	}
 	max := d.invite("Max")
 	max.do("DELETE", "/api/body-weight/2026-01-05", "", 404)
-	if got := weeks(max); got != `{"entries":[],"more":false}` {
+	if got := weeks(max); got != `{"entries":[],"more":false,"trend":null}` {
 		t.Error(got)
 	}
 	d.do("DELETE", "/api/body-weight/2026-01-12", "", 204)
 	d.do("DELETE", "/api/body-weight/2026-01-12", "", 404)
 	if got := weeks(d); strings.Contains(got, "2026-01-12") {
 		t.Error(got)
+	}
+	if got := d.do("GET", "/api/body-weight?offset=5", "", 200); got["trend"] != nil {
+		t.Error("ohne drei Wochen darf es keinen Trend geben")
 	}
 	save("2026-01-12", 79000) // nach dem Löschen wieder eintragen
 	if got := weeks(d); !strings.Contains(got, "79000") {

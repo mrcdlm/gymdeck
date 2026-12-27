@@ -18,6 +18,8 @@ const (
 
 func (t trainer) bodyRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/calendar", t.user(t.calendar))
+	mux.HandleFunc("GET /api/progress", t.user(t.progress))
+	mux.HandleFunc("GET /api/progress/exercises/{id}", t.user(t.exerciseProgress))
 	mux.HandleFunc("GET /api/cardio", t.user(t.cardio))
 	mux.HandleFunc("PUT /api/cardio/{id}", t.user(t.saveCardio))
 	mux.HandleFunc("DELETE /api/cardio/{id}", t.user(t.deleteCardio))
@@ -147,7 +149,10 @@ func (t trainer) weights(w http.ResponseWriter, r *http.Request, l login) {
 	weeks := training.Weeks(days)
 	from := min(offset, len(weeks))
 	to := min(from+weekPage, len(weeks))
-	writeJSON(w, http.StatusOK, map[string]any{"entries": weeks[from:to], "more": to < len(weeks)})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"entries": weeks[from:to], "more": to < len(weeks),
+		"trend": training.WeightTrend(weeks, t.now().In(training.Berlin).Format(time.DateOnly)),
+	})
 }
 
 func (t trainer) saveWeight(w http.ResponseWriter, r *http.Request, l login) {
