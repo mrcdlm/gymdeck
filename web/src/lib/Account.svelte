@@ -135,6 +135,12 @@
   <a class="button" href="/plaene" onclick={navigate}>Bearbeiten</a>
 </section>
 
+<section class="glass card" aria-labelledby="daten">
+  <h2 id="daten">Daten</h2>
+  <p>Alles herunterladen oder Trainings aus einer Datei übernehmen</p>
+  <a class="button" href="/daten" onclick={navigate}>Export und Import</a>
+</section>
+
 <section class="glass card" aria-labelledby="faktor">
   <h2 id="faktor">Zweiter Faktor</h2>
   {#if totp.recovery.length}

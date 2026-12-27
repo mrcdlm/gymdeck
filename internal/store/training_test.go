@@ -84,6 +84,9 @@ func programs(t *testing.T, s *Store, user string) []Program {
 	t.Helper()
 	list, err := s.Programs(t.Context(), user)
 	ok(t, err)
+	for i := range list {
+		list[i].CreatedAt = time.Time{} // steht nur im Export
+	}
 	return list
 }
 

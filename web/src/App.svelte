@@ -2,6 +2,7 @@
   import { untrack } from 'svelte'
   import Account from './lib/Account.svelte'
   import Admin from './lib/Admin.svelte'
+  import Data from './lib/Data.svelte'
   import Dock from './lib/Dock.svelte'
   import { gym, open, resume, sync } from './lib/gym.svelte'
   import Login from './lib/Login.svelte'
@@ -10,7 +11,7 @@
   import { router } from './lib/router.svelte'
   import { refresh, session } from './lib/session.svelte'
   import Training from './lib/Training.svelte'
-  import { adminView, plansView, start } from './lib/views'
+  import { adminView, dataView, plansView, start } from './lib/views'
   import Workout from './lib/Workout.svelte'
 
   let online = $state(navigator.onLine)
@@ -78,6 +79,8 @@
         <Admin />
       {:else if view === plansView}
         <Plans />
+      {:else if view === dataView}
+        <Data />
       {:else if view.path === '/training'}
         <Training />
       {:else if view.path === '/einstellungen'}

@@ -68,8 +68,11 @@ export const adminView: View = { path: '/verwaltung', label: 'Verwaltung', title
 /** Erreichbar über Training und Einstellungen. */
 export const plansView: View = { path: '/plaene', label: 'Pläne', title: 'Pläne', text: '', icon: '' }
 
+/** Export und Import, erreichbar über die Einstellungen. */
+export const dataView: View = { path: '/daten', label: 'Daten', title: 'Export und Import', text: '', icon: '' }
+
 /** Findet die Ansicht zu einem Pfad. Unbekanntes führt zur Übersicht. */
 export function match(path: string): View {
   const clean = path.replace(/\/+$/, '') || '/'
-  return [...views, plansView, adminView].find((v) => v.path === clean) ?? start
+  return [...views, plansView, dataView, adminView].find((v) => v.path === clean) ?? start
 }

@@ -13,6 +13,7 @@ Weitere Dokumente (bei Bedarf lesen):
 **Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
 Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut, das Sicherheits-Review ist gemacht (27.12.2026).
 Pocket ID ist noch nicht eingerichtet, der Login-Test damit am iPhone fehlt noch. Phase 2 ist gebaut und läuft auf docker02.
+Phase 3: Export und Import mit Vorschau sind gebaut (`/daten`), es fehlt die Übernahme der alten Daten aus der PDF.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -178,7 +179,7 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
 - **API-Tokens** für Datenquellen: je Benutzer, nur als Hash gespeichert, dürfen ausschließlich Daten anliefern.
 - **Client-IP** aus `X-Forwarded-For` nur, wenn die Anfrage aus `TRUSTED_PROXIES` kommt.
 - TOTP-Geheimnisse und Garmin-Schlüssel liegen AES-256-GCM-verschlüsselt in der DB (`GYMDECK_SECRET_KEY`).
-- Größenlimit für jeden Request. Passwörter, Tokens und Gesundheitswerte nie ins Log.
+- Größenlimit für jeden Request: 1 MB, nur der Import darf 16 MB. Passwörter, Tokens und Gesundheitswerte nie ins Log.
 - **TLS:** `CurvePreferences` nie setzen, das würde den hybriden Post-Quanten-Schlüsselaustausch abschalten. Die ausgehandelte
   Gruppe zum OIDC-Server protokollieren. Nichts „post-quanten-sicher“ nennen, was docs/post-quanten.md nicht belegt.
 

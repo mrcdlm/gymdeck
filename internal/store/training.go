@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -56,6 +57,8 @@ type Program struct {
 	Schedule training.Schedule `json:"schedule"`
 	Active   bool              `json:"active"`
 	Days     []ProgramDay      `json:"days"`
+
+	CreatedAt time.Time `json:"-"`
 }
 
 type WorkoutSet struct {
@@ -86,6 +89,9 @@ type Workout struct {
 	Deleted   bool              `json:"deleted"`
 	ChangedAt int64             `json:"changedAt"`
 	Exercises []WorkoutExercise `json:"exercises"`
+
+	Source    string    `json:"-"` // leer = von Hand
+	CreatedAt time.Time `json:"-"`
 }
 
 // owned prüft, ob es die Zeile schon gibt. Gehört sie jemand anderem oder zu einem anderen Eltern-Eintrag, kommt ErrNotFound.
@@ -111,7 +117,11 @@ func hasExercise(ctx context.Context, tx *sql.Tx, userID, id string) error {
 }
 
 func (s *Store) Exercises(ctx context.Context, userID string) ([]Exercise, error) {
-	return query(ctx, s.db, func(e *Exercise) []any {
+	return loadExercises(ctx, s.db, userID)
+}
+
+func loadExercises(ctx context.Context, db queryer, userID string) ([]Exercise, error) {
+	return query(ctx, db, func(e *Exercise) []any {
 		return []any{&e.ID, &e.Name, &e.Kind, &e.StepG, &e.Archived, listScan{&e.Muscles}}
 	}, `SELECT e.id, e.name, e.kind, e.step_g, e.archived,
 			coalesce((SELECT group_concat(muscle, ',') FROM exercise_muscle WHERE exercise_id = e.id), '')
@@ -199,8 +209,12 @@ func planFields(p *Plan) []any {
 const planColumns = `exercise_id, sets, min_value, max_value, rest_s, superset, note`
 
 func (s *Store) Programs(ctx context.Context, userID string) ([]Program, error) {
-	programs, err := query(ctx, s.db, func(p *Program) []any { return []any{&p.ID, &p.Name, &p.Schedule, &p.Active} },
-		`SELECT id, name, schedule, active FROM program WHERE user_id = ? ORDER BY created_at, id`, userID)
+	return loadPrograms(ctx, s.db, userID)
+}
+
+func loadPrograms(ctx context.Context, db queryer, userID string) ([]Program, error) {
+	programs, err := query(ctx, db, func(p *Program) []any { return []any{&p.ID, &p.Name, &p.Schedule, &p.Active, timeScan{&p.CreatedAt}} },
+		`SELECT id, name, schedule, active, created_at FROM program WHERE user_id = ? ORDER BY created_at, id`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -208,7 +222,7 @@ func (s *Store) Programs(ctx context.Context, userID string) ([]Program, error) 
 		program string
 		ProgramDay
 	}
-	days, err := query(ctx, s.db, func(d *day) []any { return []any{&d.program, &d.ID, &d.Name, &d.Weekday} },
+	days, err := query(ctx, db, func(d *day) []any { return []any{&d.program, &d.ID, &d.Name, &d.Weekday} },
 		`SELECT program_id, id, name, weekday FROM program_day WHERE user_id = ? ORDER BY position, id`, userID)
 	if err != nil {
 		return nil, err
@@ -217,7 +231,7 @@ func (s *Store) Programs(ctx context.Context, userID string) ([]Program, error) 
 		day string
 		ProgramExercise
 	}
-	exercises, err := query(ctx, s.db, func(e *exercise) []any { return append([]any{&e.day, &e.ID}, planFields(&e.Plan)...) },
+	exercises, err := query(ctx, db, func(e *exercise) []any { return append([]any{&e.day, &e.ID}, planFields(&e.Plan)...) },
 		`SELECT day_id, id, `+planColumns+` FROM program_exercise WHERE user_id = ? ORDER BY position, id`, userID)
 	if err != nil {
 		return nil, err
@@ -320,12 +334,14 @@ func ids(ctx context.Context, tx *sql.Tx, q string, args ...any) ([]string, erro
 }
 
 func (s *Store) ActivateProgram(ctx context.Context, userID, id string) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := tx.ExecContext(ctx, `UPDATE program SET active = 0 WHERE user_id = ? AND active = 1`, userID); err != nil {
-			return err
-		}
-		return must(tx.ExecContext(ctx, `UPDATE program SET active = 1 WHERE user_id = ? AND id = ?`, userID, id))
-	})
+	return s.tx(ctx, func(tx *sql.Tx) error { return activateProgram(ctx, tx, userID, id) })
+}
+
+func activateProgram(ctx context.Context, tx *sql.Tx, userID, id string) error {
+	if _, err := tx.ExecContext(ctx, `UPDATE program SET active = 0 WHERE user_id = ? AND active = 1`, userID); err != nil {
+		return err
+	}
+	return must(tx.ExecContext(ctx, `UPDATE program SET active = 1 WHERE user_id = ? AND id = ?`, userID, id))
 }
 
 // DeleteProgram löscht ein Programm. Trainings bleiben erhalten. War es aktiv, rückt das neueste andere nach.
@@ -378,61 +394,64 @@ func (s *Store) AddTemplate(ctx context.Context, userID string, newID func() str
 // SaveWorkout gleicht ein Training ab. Mehrfach senden ist unschädlich. Kopf, Übungen und Sätze werden einzeln
 // verglichen, es gewinnt jeweils die letzte Änderung. Was im Dokument fehlt, bleibt unverändert.
 func (s *Store) SaveWorkout(ctx context.Context, userID string, w Workout, now time.Time) error {
-	return s.tx(ctx, func(tx *sql.Tx) error {
-		if _, err := owned(ctx, tx, "workout", "user_id", w.ID, userID, userID); err != nil {
+	w.Source, w.CreatedAt = "", now
+	return s.tx(ctx, func(tx *sql.Tx) error { return saveWorkout(ctx, tx, userID, w) })
+}
+
+func saveWorkout(ctx context.Context, tx *sql.Tx, userID string, w Workout) error {
+	if _, err := owned(ctx, tx, "workout", "user_id", w.ID, userID, userID); err != nil {
+		return err
+	}
+	// Die Einheit kann inzwischen gelöscht sein. Dann bleibt nur ihr Name.
+	var day any
+	if w.DayID != "" {
+		var ok bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM program_day WHERE id = ? AND user_id = ?)`, w.DayID, userID).Scan(&ok); err != nil {
 			return err
 		}
-		// Die Einheit kann inzwischen gelöscht sein. Dann bleibt nur ihr Name.
-		var day any
-		if w.DayID != "" {
-			var ok bool
-			if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM program_day WHERE id = ? AND user_id = ?)`, w.DayID, userID).Scan(&ok); err != nil {
-				return err
-			}
-			if ok {
-				day = w.DayID
-			}
+		if ok {
+			day = w.DayID
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO workout (id, user_id, day_id, day_name, local_date, started_at, ended_at, note, deleted, changed_at, created_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO workout (id, user_id, day_id, day_name, local_date, started_at, ended_at, note, source, deleted, changed_at, created_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (id) DO UPDATE SET day_id = excluded.day_id, day_name = excluded.day_name, local_date = excluded.local_date,
 				started_at = excluded.started_at, ended_at = excluded.ended_at, note = excluded.note, deleted = excluded.deleted, changed_at = excluded.changed_at
 			WHERE excluded.changed_at >= workout.changed_at`,
-			w.ID, userID, day, w.DayName, w.Date, optionalTime(w.StartedAt), optionalTime(w.EndedAt), w.Note, w.Deleted, w.ChangedAt, stampUTC(now)); err != nil {
+		w.ID, userID, day, w.DayName, w.Date, optionalTime(w.StartedAt), optionalTime(w.EndedAt), w.Note, cmp.Or(w.Source, "manual"), w.Deleted, w.ChangedAt, stampUTC(w.CreatedAt)); err != nil {
+		return err
+	}
+	for i, e := range w.Exercises {
+		if err := hasExercise(ctx, tx, userID, e.ExerciseID); err != nil {
 			return err
 		}
-		for i, e := range w.Exercises {
-			if err := hasExercise(ctx, tx, userID, e.ExerciseID); err != nil {
-				return err
-			}
-			if _, err := owned(ctx, tx, "workout_exercise", "workout_id", e.ID, userID, w.ID); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO workout_exercise (id, user_id, workout_id, position, removed, changed_at, `+planColumns+`)
+		if _, err := owned(ctx, tx, "workout_exercise", "workout_id", e.ID, userID, w.ID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO workout_exercise (id, user_id, workout_id, position, removed, changed_at, `+planColumns+`)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (id) DO UPDATE SET position = excluded.position, removed = excluded.removed, changed_at = excluded.changed_at,
 					exercise_id = excluded.exercise_id, sets = excluded.sets, min_value = excluded.min_value, max_value = excluded.max_value,
 					rest_s = excluded.rest_s, superset = excluded.superset, note = excluded.note
 				WHERE excluded.changed_at >= workout_exercise.changed_at`,
-				e.ID, userID, w.ID, i, e.Removed, e.ChangedAt, e.ExerciseID, e.Sets, e.Min, e.Max, e.RestS, e.Superset, e.Note); err != nil {
+			e.ID, userID, w.ID, i, e.Removed, e.ChangedAt, e.ExerciseID, e.Sets, e.Min, e.Max, e.RestS, e.Superset, e.Note); err != nil {
+			return err
+		}
+		for j, x := range e.Done {
+			if _, err := owned(ctx, tx, "workout_set", "workout_exercise_id", x.ID, userID, e.ID); err != nil {
 				return err
 			}
-			for j, x := range e.Done {
-				if _, err := owned(ctx, tx, "workout_set", "workout_exercise_id", x.ID, userID, e.ID); err != nil {
-					return err
-				}
-				if _, err := tx.ExecContext(ctx, `INSERT INTO workout_set (id, user_id, workout_exercise_id, position, weight_g, value, warmup, deleted, changed_at)
+			if _, err := tx.ExecContext(ctx, `INSERT INTO workout_set (id, user_id, workout_exercise_id, position, weight_g, value, warmup, deleted, changed_at)
 					VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 					ON CONFLICT (id) DO UPDATE SET position = excluded.position, weight_g = excluded.weight_g, value = excluded.value,
 						warmup = excluded.warmup, deleted = excluded.deleted, changed_at = excluded.changed_at
 					WHERE excluded.changed_at >= workout_set.changed_at`,
-					x.ID, userID, e.ID, j, x.WeightG, x.Value, x.Warmup, x.Deleted, x.ChangedAt); err != nil {
-					return err
-				}
+				x.ID, userID, e.ID, j, x.WeightG, x.Value, x.Warmup, x.Deleted, x.ChangedAt); err != nil {
+				return err
 			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 func optionalTime(t *time.Time) any {

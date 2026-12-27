@@ -169,7 +169,12 @@ func (s *Store) Users(ctx context.Context) ([]User, error) {
 	return query(ctx, s.db, (*User).fields, `SELECT `+userColumns+` FROM user u ORDER BY u.name`)
 }
 
-func query[T any](ctx context.Context, db *sql.DB, fields func(*T) []any, q string, args ...any) ([]T, error) {
+// queryer ist die Datenbank selbst oder eine Transaktion.
+type queryer interface {
+	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
+}
+
+func query[T any](ctx context.Context, db queryer, fields func(*T) []any, q string, args ...any) ([]T, error) {
 	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, err

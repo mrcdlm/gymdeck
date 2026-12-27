@@ -117,16 +117,30 @@ Im Austauschformat stehen lesbare Einheiten (kg, km, Minuten), gespeichert wird 
 }
 ```
 
-Der vollständige Export enthält zusätzlich Übungen, Programme und Gesundheitswerte.
+Der Export enthält zusätzlich Übungen (`exercises`) und Programme (`programs`), dazu je Eintrag die `id` und je Übung die Vorgabe von
+damals (`target`). Am einfachsten sieht man das vollständige Format an einem eigenen Export.
+
+- Zeiten: `start` als Zeitpunkt oder nur `"18:30"`, das Ende als `end` oder `duration_min`. Übungen auf Zeit haben `seconds` statt `reps`.
+- Fehlt `target`, kommt die Vorgabe aus der gleichnamigen Einheit des aktiven Programms, sonst aus den Sätzen selbst.
+- Tippfehler in Feldnamen, IDs doppelt, Datum in der Zukunft usw. sind Fehler. Mit einem Fehler wird nichts übernommen.
+- `cardio` und `body_weight` überspringt gymdeck bis Phase 4 mit einem Hinweis. Dieselbe Datei lässt sich dann noch einmal importieren.
+
+**Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training, weicht der Stand ab oder wurde
+das Training in gymdeck gelöscht, entscheidet man selbst. Vorhandene Übungen und Programme ändert ein Import nie.
+Eine Datei darf 16 MB groß sein, das reicht für mehr als 20 Jahre Training.
 
 ### CSV
 Je Datenart eine Datei, UTF-8. Trennzeichen Komma oder Semikolon, Dezimalkomma und -punkt werden erkannt.
 
 | Datei | Spalten |
 |---|---|
-| `workouts.csv` | `date,program_day,exercise,set,kg,reps,seconds,warmup,note` |
+| `workouts.csv` | `date,program_day,exercise,set,kg,reps,seconds,warmup,note` (Pflicht: `date`, `exercise` und `reps` oder `seconds`) |
 | `cardio.csv` | `date,type,duration_min,distance_km,avg_hr,note` |
 | `body_weight.csv` | `date,kg` |
+
+Bisher gibt es nur `workouts.csv`, die anderen beiden folgen in Phase 4. Zeilen mit gleichem Datum und gleicher Einheit sind ein Training.
+CSV kennt keine IDs und keine Vorgaben, zum Sichern und Wiederherstellen ist JSON da. Der Export passt für ein deutsches Excel
+(Semikolon, Dezimalkomma). Text, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein `'` davor, damit Excel ihn nicht als Formel ausführt.
 
 ### Umzug der alten Daten (Phase 3)
 Die Daten seit dem 08.12.2026 liegen in einer ausfüllbaren PDF. Geplanter Weg: Formularfelder einmalig auslesen, in das

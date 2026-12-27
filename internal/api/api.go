@@ -31,8 +31,19 @@ type Options struct {
 	Log            *slog.Logger
 }
 
-// maxBody gilt für alle Anfragen. Endpunkte mit großen Lieferungen heben die Grenze später gezielt an.
+// maxBody gilt für alle Anfragen außer dem Import.
 const maxBody = 1 << 20
+
+func limitBody(next http.Handler) http.Handler {
+	normal, large := http.MaxBytesHandler(next, maxBody), http.MaxBytesHandler(next, maxImport)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/import" || r.URL.Path == "/api/import/preview" {
+			large.ServeHTTP(w, r)
+		} else {
+			normal.ServeHTTP(w, r)
+		}
+	})
+}
 
 func New(o Options) http.Handler {
 	mux := http.NewServeMux()
@@ -40,7 +51,9 @@ func New(o Options) http.Handler {
 	acc := accounts{o.Auth, o.Log, o.TrustedProxies}
 	acc.routes(mux)
 	system{acc, o.DB, o.Version, time.Now()}.routes(mux)
-	trainer{acc, o.Store, time.Now}.routes(mux)
+	gym := trainer{acc, o.Store, time.Now}
+	gym.routes(mux)
+	transferer{gym, make(chan struct{}, 1)}.routes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Nicht gefunden")
 	})
@@ -50,7 +63,7 @@ func New(o Options) http.Handler {
 	csrf := http.NewCrossOriginProtection()
 
 	var h http.Handler = csrf.Handler(mux)
-	h = http.MaxBytesHandler(h, maxBody)
+	h = limitBody(h)
 	h = recoverPanics(o.Log, h)
 	h = securityHeaders(h)
 	h = accessLog(o.Log, o.TrustedProxies, h)

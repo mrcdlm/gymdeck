@@ -55,15 +55,6 @@ type lastSetJSON struct {
 	Value   int `json:"value"`
 }
 
-// berlin ist die Zeitzone für das Datum eines Trainings.
-var berlin = func() *time.Location {
-	loc, err := time.LoadLocation("Europe/Berlin")
-	if err != nil {
-		panic(err) // main bindet time/tzdata ein
-	}
-	return loc
-}()
-
 // overview liefert alles, was das Gerät für ein Training ohne Empfang braucht.
 func (t trainer) overview(w http.ResponseWriter, r *http.Request, l login) {
 	ctx, user := r.Context(), l.user.ID
@@ -124,7 +115,7 @@ func (t trainer) overview(w http.ResponseWriter, r *http.Request, l login) {
 			t.fail(w, r, err)
 			return
 		}
-		today := t.now().In(berlin)
+		today := t.now().In(training.Berlin)
 		next = training.NextDay(p.Schedule, days, lastDay, (int(today.Weekday())+6)%7+1, date == today.Format(time.DateOnly))
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
