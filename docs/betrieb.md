@@ -35,6 +35,9 @@ Ein Runner in Forgejo ist nicht nötig. Tags immer zusammen mit `main` pushen, d
 git push origin main v0.1.0
 ```
 
+Ein Tag allein löst den Mirror nicht aus: Er käme erst mit dem 8-Stunden-Takt oder dem nächsten Commit bei GitHub an.
+Ist das passiert, hilft *Jetzt synchronisieren* beim Push-Mirror in Forgejo.
+
 ## 2. Image auf ghcr.io
 GitHub → Packages → gymdeck → Package settings → *Change visibility* → **Public**. Danach braucht docker02 keinen Token.
 **Das lässt sich nicht rückgängig machen.** Im Image und im Repo dürfen deshalb keine Zugangsdaten, echten Daten
