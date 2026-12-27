@@ -12,6 +12,7 @@ Weitere Dokumente (bei Bedarf lesen):
 
 **Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
 Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut. Es fehlen der Test am iPhone und das Sicherheits-Review.
+Phase 2 ist gebaut und in WebKit und Chromium getestet. Es fehlt ein echtes Training am iPhone im Flugmodus.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -112,6 +113,7 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
   2. Sonst gleiches Gewicht, Ziel pro Satz „letztes Mal + 1“, höchstens die Obergrenze.
   3. Weniger Sätze als geplant gelten als nicht geschafft. Bei gemischten Gewichten zählt das niedrigste.
   4. Ohne Historie: nur der Bereich, markiert als „neu“.
+  Ein laufendes Training zählt erst nach dem Abschließen, spätestens 12 Stunden nach Beginn. So bleiben die Ziele stehen.
   Ziele sind Vorschläge und überschreibbar. Übungen auf Zeit steigern um 5 s statt um 1 Wdh.
 - **Gewichtstrend:** Hauptwert ist der Durchschnitt der Woche (Mo–So). Trendlinie: lineare Regression über die
   Wochenmittel, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
@@ -143,6 +145,7 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 - iOS kennt keinen Background Sync: übertragen wird beim Öffnen, beim Zurückkehren und bei „online“.
 - Bei Konflikten gewinnt pro Satz die letzte Änderung.
 - Abgelaufene Sitzung: Nichts Lokales löschen, nach dem Login weiter übertragen.
+- Bewusstes Abmelden löscht die Trainingsdaten vom Gerät, außer etwas ist noch nicht übertragen.
 - Berechnungen bleiben im Backend. Das Gerät zeigt mitgelieferte Ziele an und rechnet nicht selbst.
 - **Pausen-Timer** über die Endzeit, nicht über einen Zähler, damit er nach dem Sperren stimmt. Wake Lock, wenn verfügbar.
   Kein Signal bei gesperrtem Bildschirm (ginge nur mit Web Push, nicht geplant). iOS-Web-Apps können nicht vibrieren.

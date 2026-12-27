@@ -100,6 +100,18 @@ func TestTrainingFlow(t *testing.T) {
 	if g := d.overview().Goals[first.ID]; !reflect.DeepEqual(g, goalJSON{WeightG: 85000, Values: []int{}, Raised: true}) {
 		t.Errorf("Ziel nach 12/12/12: %+v", g)
 	}
+
+	// Während eines Trainings bleiben die Ziele stehen, auch für seine eigenen Übungen.
+	start := time.Now().Add(-time.Minute)
+	w = train(o, 300, "2026-01-09", 1, 6)
+	w.StartedAt = &start
+	d.put("/api/workouts/"+w.ID, w, 204)
+	o = d.overview()
+	for _, id := range []string{first.ID, w.Exercises[0].ID} {
+		if g := o.Goals[id]; g.WeightG != 85000 || !g.Raised {
+			t.Errorf("Ziel während des Trainings: %+v", g)
+		}
+	}
 }
 
 func TestTrainingOfOthersIsNotFound(t *testing.T) {

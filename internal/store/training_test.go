@@ -234,7 +234,7 @@ func TestDeletedWorkoutStaysDeleted(t *testing.T) {
 	if got := workouts(t, s, erika); len(got) != 0 {
 		t.Errorf("wieder da: %+v", got)
 	}
-	last, err := s.LastSets(ctx, erika, uid(1))
+	last, err := s.LastSets(ctx, erika, uid(1), noon)
 	ok(t, err)
 	day, _, err := s.LastDay(ctx, erika, uid(10))
 	ok(t, err)
@@ -269,9 +269,10 @@ func TestWorkoutKeepsOldPlan(t *testing.T) {
 
 func TestLastSets(t *testing.T) {
 	s, ctx := gym(t), t.Context()
+	now := noon.AddDate(0, 0, 10)
 	last := func(date string, values ...int) {
 		t.Helper()
-		got, err := s.LastSets(ctx, erika, uid(1))
+		got, err := s.LastSets(ctx, erika, uid(1), now)
 		ok(t, err)
 		w := Last{Date: date}
 		for _, v := range values {
@@ -307,6 +308,19 @@ func TestLastSets(t *testing.T) {
 	w.StartedAt, w.Exercises[0].Removed = &late, true
 	ok(t, s.SaveWorkout(ctx, erika, w, noon))
 	last("2030-01-09", 11)
+
+	// Ein laufendes Training zählt erst, wenn es beendet oder vergessen ist.
+	start, end := now.Add(-time.Hour), now
+	w = workout(600, "2030-01-17", 1, 9)
+	w.StartedAt = &start
+	ok(t, s.SaveWorkout(ctx, erika, w, noon))
+	last("2030-01-09", 11)
+	now = now.Add(12 * time.Hour)
+	last("2030-01-17", 9)
+	now = now.Add(-12 * time.Hour)
+	w.EndedAt = &end
+	ok(t, s.SaveWorkout(ctx, erika, w, noon))
+	last("2030-01-17", 9)
 }
 
 func TestExerciseRules(t *testing.T) {

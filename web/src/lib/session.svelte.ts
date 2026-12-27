@@ -76,9 +76,11 @@ export async function signIn(path: '/setup' | '/login' | '/invite/accept', body:
   await refresh()
 }
 
-export async function signOut() {
+/** Meldet ab. cleanup läuft erst, wenn der Server die Sitzung beendet hat. */
+export async function signOut(cleanup: () => Promise<void>) {
   try {
     const { redirect } = await api<{ redirect: string }>('POST', '/logout')
+    await cleanup()
     if (redirect) {
       remember(null)
       location.assign(redirect)
@@ -86,6 +88,7 @@ export async function signOut() {
     }
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 401)) throw err
+    await cleanup()
   }
   await refresh()
 }

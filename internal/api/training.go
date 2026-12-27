@@ -79,7 +79,7 @@ func (t trainer) overview(w http.ResponseWriter, r *http.Request, l login) {
 	byID := map[string]store.Exercise{}
 	for _, e := range exercises {
 		byID[e.ID] = e
-		found, err := t.db.LastSets(ctx, user, e.ID)
+		found, err := t.db.LastSets(ctx, user, e.ID, t.now())
 		if err != nil {
 			t.fail(w, r, err)
 			return
@@ -94,6 +94,20 @@ func (t trainer) overview(w http.ResponseWriter, r *http.Request, l login) {
 		}
 		last[e.ID] = out
 	}
+	goal := func(p store.Plan) goalJSON {
+		x := byID[p.ExerciseID]
+		g := training.Next(x.Kind, x.StepG, training.Target{Sets: p.Sets, Min: p.Min, Max: p.Max}, history[p.ExerciseID])
+		return goalJSON{g.WeightG, append([]int{}, g.Values...), g.New, g.Raised}
+	}
+	// Auch ein laufendes Training bekommt Ziele. So kann man es auf einem anderen Gerät fortsetzen.
+	for _, x := range workouts {
+		if !x.Running(t.now()) {
+			continue
+		}
+		for _, e := range x.Exercises {
+			goals[e.ID] = goal(e.Plan)
+		}
+	}
 	for _, p := range programs {
 		if !p.Active {
 			continue
@@ -102,9 +116,7 @@ func (t trainer) overview(w http.ResponseWriter, r *http.Request, l login) {
 		for _, d := range p.Days {
 			days = append(days, training.Day{ID: d.ID, Weekday: d.Weekday})
 			for _, e := range d.Exercises {
-				x := byID[e.ExerciseID]
-				g := training.Next(x.Kind, x.StepG, training.Target{Sets: e.Sets, Min: e.Min, Max: e.Max}, history[e.ExerciseID])
-				goals[e.ID] = goalJSON{g.WeightG, append([]int{}, g.Values...), g.New, g.Raised}
+				goals[e.ID] = goal(e.Plan)
 			}
 		}
 		lastDay, date, err := t.db.LastDay(ctx, user, p.ID)

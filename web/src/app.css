@@ -248,3 +248,25 @@ p.notice {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* Eigener Pfeil aus Verläufen, denn die CSP erlaubt keine eingebetteten Bilder. */
+select {
+  appearance: none;
+  padding-right: 38px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    right 20px center,
+    right 14px center;
+  background-repeat: no-repeat;
+  background-size: 6px 6px;
+  text-overflow: ellipsis;
+}
+
+input[type='checkbox'] {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--accent);
+}

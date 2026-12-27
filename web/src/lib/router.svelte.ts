@@ -16,7 +16,11 @@ export const router = {
 export function navigate(event: MouseEvent & { currentTarget: HTMLAnchorElement }) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  const target = event.currentTarget.pathname
+  visit(event.currentTarget.pathname)
+}
+
+/** Wechselt die Ansicht mit Eintrag im Verlauf. */
+export function visit(target: string) {
   if (target === path) return
   history.pushState(null, '', target)
   path = target

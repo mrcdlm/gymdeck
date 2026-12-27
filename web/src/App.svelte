@@ -1,26 +1,55 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import Account from './lib/Account.svelte'
   import Admin from './lib/Admin.svelte'
   import Dock from './lib/Dock.svelte'
+  import { gym, open, resume, sync } from './lib/gym.svelte'
   import Login from './lib/Login.svelte'
+  import Next from './lib/Next.svelte'
+  import Plans from './lib/Plans.svelte'
   import { router } from './lib/router.svelte'
   import { refresh, session } from './lib/session.svelte'
-  import { adminView, start } from './lib/views'
+  import Training from './lib/Training.svelte'
+  import { adminView, plansView, start } from './lib/views'
+  import Workout from './lib/Workout.svelte'
 
   let online = $state(navigator.onLine)
   // Der Server schützt die Verwaltung selbst. Hier geht es nur darum, keine leere Seite zu zeigen.
   const view = $derived(router.view === adminView && !session.user?.admin ? start : router.view)
 
+  const workout = $derived(view.path === '/training' && gym.selected ? gym.workout(gym.selected) : undefined)
+
   void refresh()
+
+  // Trainingsdaten gehören immer zum angemeldeten Benutzer. Läuft die Sitzung ab, bleiben sie liegen.
+  const userId = $derived(session.phase === 'app' ? session.user?.id : undefined)
+  $effect(() => {
+    const id = userId
+    if (id) untrack(() => void open(id))
+  })
+
+  const status = $derived.by(() => {
+    const waiting = gym.waiting ? 'Noch nicht übertragen' : ''
+    if (!online || gym.sync === 'offline') return ['Offline', waiting].filter(Boolean).join(' · ')
+    return gym.sync === 'failed' ? waiting : ''
+  })
 
   function connected() {
     online = true
     void refresh()
+    void sync()
+  }
+
+  // iOS überträgt nichts im Hintergrund, deshalb bei jeder Rückkehr.
+  function returned() {
+    if (document.visibilityState !== 'visible') return
+    void refresh()
+    void resume()
   }
 </script>
 
 <svelte:window ononline={connected} onoffline={() => (online = false)} />
-<svelte:document onvisibilitychange={() => document.visibilityState === 'visible' && void refresh()} />
+<svelte:document onvisibilitychange={returned} />
 <svelte:head><title>{view.title} · gymdeck</title></svelte:head>
 
 {#if session.phase === 'setup' || session.phase === 'login'}
@@ -35,20 +64,33 @@
   </main>
 {:else if session.phase === 'app'}
   <main>
-    <header>
-      <h1>{view.title}</h1>
-      <p class="status" role="status">{online ? '' : 'Offline'}</p>
-    </header>
-    {#if view === adminView}
-      <Admin />
+    {#if workout}
+      {#if status}<p class="status" role="status">{status}</p>{/if}
+      <p class="error" role="alert">{gym.problem}</p>
+      {#key workout.id}<Workout {workout} />{/key}
     {:else}
-      <section class="glass">
-        <p>{view.text}</p>
-      </section>
-      {#if view.path === '/einstellungen'}<Account />{/if}
+      <header>
+        <h1>{view.title}</h1>
+        <p class="status" role="status">{status}</p>
+      </header>
+      <p class="error" role="alert">{gym.problem}</p>
+      {#if view === adminView}
+        <Admin />
+      {:else if view === plansView}
+        <Plans />
+      {:else if view.path === '/training'}
+        <Training />
+      {:else if view.path === '/einstellungen'}
+        <Account />
+      {:else}
+        {#if view === start}<Next />{/if}
+        <section class="glass">
+          <p>{view.text}</p>
+        </section>
+      {/if}
     {/if}
   </main>
-  <Dock />
+  {#if !workout}<Dock />{/if}
 {/if}
 
 <style>

@@ -12,7 +12,7 @@ export const start: View = {
   path: '/',
   label: 'Übersicht',
   title: 'Übersicht',
-  text: 'Hier siehst du bald dein nächstes Training und deinen Fortschritt.',
+  text: 'Dein Fortschritt erscheint bald ebenfalls hier.',
   icon: 'M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z',
 }
 
@@ -22,7 +22,7 @@ export const views: readonly View[] = [
     path: '/training',
     label: 'Training',
     title: 'Training',
-    text: 'Hier trägst du bald deine Sätze ein, auch ohne Empfang.',
+    text: '',
     icon: 'M6 8v8M18 8v8M3 10v4M21 10v4M6 12h12',
   },
   {
@@ -57,7 +57,7 @@ export const views: readonly View[] = [
     path: '/einstellungen',
     label: 'Einstellungen',
     title: 'Einstellungen',
-    text: 'Pläne und Übungen bearbeitest du bald ebenfalls hier.',
+    text: '',
     icon: 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
   },
 ]
@@ -65,8 +65,11 @@ export const views: readonly View[] = [
 /** Nur für Admins, erreichbar über die Einstellungen und nicht im Dock. */
 export const adminView: View = { path: '/verwaltung', label: 'Verwaltung', title: 'Verwaltung', text: '', icon: '' }
 
+/** Erreichbar über Training und Einstellungen. */
+export const plansView: View = { path: '/plaene', label: 'Pläne', title: 'Pläne', text: '', icon: '' }
+
 /** Findet die Ansicht zu einem Pfad. Unbekanntes führt zur Übersicht. */
 export function match(path: string): View {
   const clean = path.replace(/\/+$/, '') || '/'
-  return [...views, adminView].find((v) => v.path === clean) ?? start
+  return [...views, plansView, adminView].find((v) => v.path === clean) ?? start
 }

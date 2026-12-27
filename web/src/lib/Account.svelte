@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { message } from './api'
   import { deviceName, formatTime } from './device'
+  import { forget, gym, sync } from './gym.svelte'
   import { navigate } from './router.svelte'
   import { takePocketIdResult } from './pocketid'
   import { authed, refresh, session, signOut } from './session.svelte'
@@ -93,6 +94,12 @@
     await refresh()
   }, 'Die Verknüpfung mit Pocket ID ist entfernt.')
 
+  // Erst übertragen, dann abmelden. Nur was danach noch offen ist, bleibt auf dem Gerät.
+  const leave = () =>
+    run(async () => {
+      if (gym.waiting) await sync()
+      await signOut(forget)
+    })
   const endDevice = (id: string) =>
     run(async () => {
       await authed('DELETE', `/sessions/${id}`)
@@ -120,7 +127,12 @@
 <section class="glass card" aria-labelledby="konto">
   <h2 id="konto">Konto</h2>
   <p>Angemeldet als <strong>{session.user?.name}</strong></p>
-  <button onclick={() => run(signOut)} disabled={busy}>Abmelden</button>
+  <button onclick={leave} disabled={busy}>Abmelden</button>
+</section>
+
+<section class="glass card" aria-labelledby="plaene">
+  <h2 id="plaene">Pläne und Übungen</h2>
+  <a class="button" href="/plaene" onclick={navigate}>Bearbeiten</a>
 </section>
 
 <section class="glass card" aria-labelledby="faktor">

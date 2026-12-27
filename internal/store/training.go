@@ -503,14 +503,24 @@ type Last struct {
 	Sets []training.Set
 }
 
+// Running sagt, ob ein Training gerade läuft: begonnen, nicht beendet und nicht vergessen.
+func (w Workout) Running(now time.Time) bool {
+	return w.StartedAt != nil && w.EndedAt == nil && w.StartedAt.After(now.Add(-forgottenAfter))
+}
+
+// forgottenAfter: So lange nach dem Beginn gilt ein nicht beendetes Training als laufend.
+const forgottenAfter = 12 * time.Hour
+
 // LastSets sucht das letzte Training mit dieser Übung, egal in welcher Einheit. Ohne Historie ist Sets leer.
-func (s *Store) LastSets(ctx context.Context, userID, exerciseID string) (Last, error) {
+// Ein laufendes Training zählt noch nicht, sonst würden sich die Ziele nach jedem Satz verschieben.
+func (s *Store) LastSets(ctx context.Context, userID, exerciseID string, now time.Time) (Last, error) {
 	var out Last
 	var id string
 	err := s.db.QueryRowContext(ctx, `SELECT we.id, w.local_date FROM workout_exercise we JOIN workout w ON w.id = we.workout_id
 		WHERE we.user_id = ? AND we.exercise_id = ? AND we.removed = 0 AND w.deleted = 0
+			AND NOT (w.ended_at IS NULL AND coalesce(w.started_at, '') > ?)
 			AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted = 0 AND s.warmup = 0)
-		ORDER BY `+workoutOrder+` LIMIT 1`, userID, exerciseID).Scan(&id, &out.Date)
+		ORDER BY `+workoutOrder+` LIMIT 1`, userID, exerciseID, stampUTC(now.Add(-forgottenAfter))).Scan(&id, &out.Date)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Last{}, nil
 	}
