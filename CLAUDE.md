@@ -10,8 +10,8 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
-## Stand (27.12.2026)
-**v0.6.0** (Auswertung, ohne Migration) ist die neueste Version. Auf docker02 lief zuletzt v0.5.0.
+## Stand (28.12.2026)
+**v0.7.0** (Ausdauer aus Apple Health, mit Migration) ist die neueste Version. Auf docker02 lief zuletzt v0.5.0.
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -19,7 +19,7 @@ Weitere Dokumente (bei Bedarf lesen):
 | 1 Login | gebaut, Sicherheits-Review gemacht | Pocket ID einrichten und den Login damit am iPhone testen |
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
-| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0 mit Migration, noch nicht veröffentlicht) | beides am echten iPhone testen |
+| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0) | beides am echten iPhone testen |
 | 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | – |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
