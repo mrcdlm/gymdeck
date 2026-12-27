@@ -1,9 +1,14 @@
 <script lang="ts">
   import { passCardio } from './handover'
+  import MusclesCard from './MusclesCard.svelte'
   import Next from './Next.svelte'
+  import { liveProgress } from './progress.svelte'
   import { visit } from './router.svelte'
+  import StrengthCard from './StrengthCard.svelte'
   import WeekCard from './WeekCard.svelte'
   import WeightCard from './WeightCard.svelte'
+
+  const progress = liveProgress()
 
   function addCardio() {
     passCardio('new')
@@ -21,6 +26,10 @@
   </div>
   <WeekCard />
   <WeightCard />
+  {#if progress.data?.exercises.length}
+    <StrengthCard exercises={progress.data.exercises} compact />
+    <MusclesCard muscles={progress.data.muscles} compact />
+  {/if}
 </div>
 
 <style>

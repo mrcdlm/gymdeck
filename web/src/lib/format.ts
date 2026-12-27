@@ -24,6 +24,12 @@ export function changeText(grams: number): string {
   return n === 0 ? 'unverändert' : `${n > 0 ? '+' : '−'}${decimal(Math.abs(n), 1)} kg`
 }
 
+/** Trend über mehrere Wochen, z. B. „Trend: −0,4 kg pro Woche“. */
+export function trendText(perWeekG: number): string {
+  const change = changeText(perWeekG)
+  return change === 'unverändert' ? 'Trend: gleichbleibend' : `Trend: ${change} pro Woche`
+}
+
 /** „2026-01-05“ als „05.01.“ */
 export const shortDate = (date: string) => `${date.slice(8, 10)}.${date.slice(5, 7)}.`
 

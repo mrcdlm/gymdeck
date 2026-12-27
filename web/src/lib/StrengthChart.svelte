@@ -1,0 +1,83 @@
+<script lang="ts">
+  import { decimal, longDate, shortDate } from './format'
+  import { type Measure, type Point, scoreText, strengthChart } from './progress'
+
+  /** points: ältester zuerst, mindestens zwei. */
+  const { points, measure }: { points: Point[]; measure: Measure } = $props()
+  const HEIGHT = 190
+  let width = $state(320)
+  let picked = $state('')
+  const chart = $derived(strengthChart(points, measure, { left: 36, right: width - 8, top: 10, bottom: HEIGHT - 24 }))
+  const point = $derived(chart.points.find((p) => p.workoutId === picked))
+  const axis = (n: number) => (measure === 'reps' || measure === 'seconds' ? `${n}` : decimal(n / 1000, 1))
+  const label = $derived(
+    `Verlauf vom ${longDate(chart.from)} bis ${longDate(chart.to)}: von ${scoreText(measure, points[0]!.score)} auf ${scoreText(measure, points.at(-1)!.score)}, ${points.length} Trainings`,
+  )
+
+  function pick(event: PointerEvent & { currentTarget: SVGSVGElement }) {
+    const x = event.clientX - event.currentTarget.getBoundingClientRect().left
+    picked = chart.points.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)).workoutId
+  }
+</script>
+
+<figure bind:clientWidth={width}>
+  <figcaption>
+    {#if point}{longDate(point.date)}: <strong>{scoreText(measure, point.score)}</strong>{:else}Zum Ablesen antippen{/if}
+  </figcaption>
+  <svg {width} height={HEIGHT} role="img" aria-label={label} onpointerdown={pick} onpointermove={pick} onpointerleave={() => (picked = '')}>
+    {#each chart.ticks as t (t.n)}
+      <line class="grid" x1="36" x2={width - 8} y1={t.y} y2={t.y} />
+      <text x="30" y={t.y + 4} text-anchor="end">{axis(t.n)}</text>
+    {/each}
+    <text x="36" y={HEIGHT - 4}>{shortDate(chart.from)}</text>
+    {#if chart.to !== chart.from}<text x={width - 8} y={HEIGHT - 4} text-anchor="end">{shortDate(chart.to)}</text>{/if}
+    {#if point}<line class="cursor" x1={point.x} x2={point.x} y1="10" y2={HEIGHT - 24} />{/if}
+    <polyline points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')} />
+    {#each chart.points as p (p.workoutId)}<circle cx={p.x} cy={p.y} r={p === point ? 6 : chart.points.length > 40 ? 2.5 : 4.5} />{/each}
+  </svg>
+</figure>
+
+<style>
+  figure {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  figcaption {
+    min-height: 24px;
+    color: var(--text-soft);
+    font-size: 13px;
+  }
+  strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+  svg {
+    display: block;
+    touch-action: pan-y;
+  }
+  text {
+    fill: var(--text-soft);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .grid {
+    stroke: rgb(255 255 255 / 0.14);
+  }
+  .cursor {
+    stroke: rgb(255 255 255 / 0.5);
+  }
+  polyline {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  circle {
+    fill: var(--accent);
+    stroke: #1a2140;
+    stroke-width: 2;
+  }
+</style>

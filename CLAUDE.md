@@ -11,7 +11,7 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (27.12.2026)
-**v0.5.0** ist veröffentlicht und läuft auf docker02.
+**v0.5.0** ist veröffentlicht und läuft auf docker02. **0.6.0** (Auswertung, ohne Migration) ist gebaut, aber noch nicht veröffentlicht.
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -20,11 +20,11 @@ Weitere Dokumente (bei Bedarf lesen):
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
 | 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0) | Health Auto Export, Dubletten-Regel zwischen Quellen |
-| 5 Auswertung | Übersicht, Kalender (`/fortschritt`), Gewichtsverlauf (0.5.0) | 1RM, Volumen, Heatmap, Trendlinie beim Gewicht |
+| 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | 0.6.0 veröffentlichen |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
-1. **0.6.0 Auswertung:** Kraftverlauf je Übung, Volumen, Muskel-Heatmap, Trendlinie. Unter „Fortschritt“, das Wichtigste auch auf der Übersicht.
+1. **0.6.0 Auswertung** veröffentlichen.
 2. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
    Bis dahin ist gymdeck nur im Heimnetz erreichbar.
 3. **Health Auto Export** (Rest von Phase 4).
@@ -120,7 +120,9 @@ Alle Regeln liegen in `/internal/training` und haben Tests. Aufwärmsätze sind 
 Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläufen.
 
 - **Geschätztes 1RM (Epley):** `kg × (1 + Wdh/30)`, bei 1 Wdh das Gewicht selbst. Je Training zählt der beste Satz der Übung.
-- **Volumen:** Summe `kg × Wdh`, pro Training und pro Woche (Mo–So). Bei Körpergewicht zählt nur das Zusatzgewicht.
+  Bei Körpergewicht zählt stattdessen das größte Zusatzgewicht, ohne Zusatzgewicht die meisten Wiederholungen, bei Zeit der längste Satz.
+- **Volumen:** Summe `kg × Wdh`, pro Training und pro Woche (Mo–So). Bei Körpergewicht zählt nur das Zusatzgewicht,
+  Übungen auf Zeit zählen nicht.
 - **Heatmap:** letzte 28 Tage. Jeder Satz zählt für **jede** zugeordnete Muskelgruppe voll.
   Stufen: 0 = untrainiert, 1–7, 8–15, ab 16.
 - **Doppelte Progression:** Grundlage ist das letzte Training mit dieser Übung, egal in welcher Einheit.
@@ -131,7 +133,9 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
   Ein laufendes Training zählt erst nach dem Abschließen, spätestens 12 Stunden nach Beginn. So bleiben die Ziele stehen.
   Ziele sind Vorschläge und überschreibbar. Übungen auf Zeit steigern um 5 s statt um 1 Wdh.
 - **Gewichtstrend:** Hauptwert ist der Durchschnitt der Woche (Mo–So). Trendlinie: lineare Regression über die
-  Wochenmittel, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
+  Wochenmittel der letzten 12 Wochen, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
+- **Schnittstelle:** `GET /api/progress` (Heatmap, Volumen, Stand je Übung), `GET /api/progress/exercises/{id}` (ganzer Verlauf),
+  der Trend kommt mit `GET /api/body-weight`.
 - **Kalender:** Gym, Ausdauer, beides, Pause, heute. Ein Training ohne Arbeitssatz zählt nicht. `GET /api/calendar?from=&to=`
   liefert höchstens 62 Tage. Trainings, die nur auf dem Gerät liegen, ergänzt das Frontend.
 
@@ -217,11 +221,12 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
   Einstellungen über das Zahnrad oben rechts. Unterseiten haben oben links einen Pfeil zurück (`parent` in `views.ts`).
 - **Keine leeren Seiten** und kein „erscheint bald“. Eine Ansicht kommt erst ins Dock, wenn sie etwas zeigt.
 - Die Übersicht zeigt, wie es läuft und was ansteht. Alle Ziele stehen nur unter Training.
+- „Fortschritt“ hat oben zwei Reiter: Auswertung (`/fortschritt`) und Kalender (`/kalender`). Der Verlauf einer Übung liegt unter `/kraft/<ID>`.
 - Listen: Die ganze Zeile ist antippbar (`.tap`), keine Knöpfe wie „Öffnen“ je Zeile. Löschen geht erst nach dem Öffnen.
 - Am Desktop stehen Karten nebeneinander (`.columns`), Unterseiten bleiben schmal.
 - Die Ansicht zum Eintragen der Sätze (`Workout.svelte`, `Sets.svelte`) hat sich bewährt und bleibt, wie sie ist.
 - Klassen in `app.css` gelten überall. Vor einem neuen Namen prüfen, ob ihn schon eine Komponente nutzt (z. B. `.row` in `Sets.svelte`).
-- Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen. Die Tests prüfen Breite und Größen, nicht das Aussehen.
+- Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen (`BILDER=1 npx playwright test progress` in `/e2e`). Die Tests prüfen Breite und Größen, nicht das Aussehen.
 - Gym ist ein Quadrat, Ausdauer ein Kreis (`Marks.svelte`), damit es auch ohne Farben geht.
 
 ## Befehle

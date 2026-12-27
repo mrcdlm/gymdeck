@@ -58,6 +58,7 @@ test('Kalender: blättern, Tag wählen, Einheiten öffnen', async ({ browser, pa
   // 21 Trainings, damit das älteste nicht mehr auf dem Gerät liegt.
   await fill(page, ['2025-03-03', ...Array.from({ length: 20 }, (_, i) => `2025-05-${String(i + 1).padStart(2, '0')}`)])
   await page.goto('/fortschritt')
+  await page.getByRole('navigation', { name: 'Fortschritt' }).getByRole('link', { name: 'Kalender' }).tap()
   const entries = page.getByRole('region', { name: /^Einheiten im / })
   await expect(entries).toContainText('1× Ausdauer · 1 aktiver Tag')
   await expect(page.getByRole('button', { name: 'Nächster Monat' })).toBeDisabled()

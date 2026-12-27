@@ -1,12 +1,12 @@
 <script lang="ts">
   import { ApiError, message } from './api'
-  import { changeText, decimal, kg, longDate, parseKg, shortDate, today } from './format'
+  import { changeText, trendText, decimal, kg, longDate, parseKg, shortDate, today } from './format'
   import { append, loadPages, type Page } from './pages'
   import { authed } from './session.svelte'
   import WeightChart from './WeightChart.svelte'
-  import type { Week } from './weightchart'
+  import type { Trend, Week } from './weightchart'
 
-  let list = $state.raw<Page<Week> | null>(null)
+  let list = $state.raw<(Page<Week> & { trend: Trend | null }) | null>(null)
   let date = $state(today())
   let weight = $state('')
   let confirm = $state(false)
@@ -30,7 +30,7 @@
     }
   }
 
-  const load = async () => (list = await loadPages<Week>('/body-weight', 0, list?.entries.length || 1))
+  const load = async () => (list = await loadPages<Week, { trend: Trend | null }>('/body-weight', 0, list?.entries.length || 1))
   const older = async () => (list = append(list!, await loadPages<Week>('/body-weight', list!.entries.length), (w) => w.monday))
   void run(load)
 
@@ -98,8 +98,9 @@
         <div>
           <p class="big">{decimal(latest.meanG / 1000, 1)} <span>kg</span></p>
           <p class="soft">Woche ab {shortDate(latest.monday)}{latest.changeG === null ? '' : ` · ${changeText(latest.changeG)} zur Woche davor`}</p>
+          {#if list.trend}<p class="soft">{trendText(list.trend.perWeekG)}</p>{/if}
         </div>
-        <WeightChart weeks={list.entries} />
+        <WeightChart weeks={list.entries} trend={list.trend} />
       </section>
     {/if}
   </div>

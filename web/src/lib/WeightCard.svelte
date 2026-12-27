@@ -1,16 +1,20 @@
 <script lang="ts">
-  import { changeText, decimal } from './format'
+  import { changeText, decimal, trendText } from './format'
   import { loadPages } from './pages'
   import { navigate } from './router.svelte'
   import WeightChart from './WeightChart.svelte'
-  import type { Week } from './weightchart'
+  import type { Trend, Week } from './weightchart'
 
   let weeks = $state.raw<Week[] | null>(null)
+  let trend = $state.raw<Trend | null>(null)
   let failed = $state(false)
   const latest = $derived(weeks?.[0])
 
-  loadPages<Week>('/body-weight').then(
-    (list) => (weeks = list.entries),
+  loadPages<Week, { trend: Trend | null }>('/body-weight').then(
+    (list) => {
+      weeks = list.entries
+      trend = list.trend
+    },
     () => (failed = true),
   )
 </script>
@@ -21,8 +25,9 @@
     <div>
       <p class="big">{decimal(latest.meanG / 1000, 1)} <span>kg im Wochenschnitt</span></p>
       {#if latest.changeG !== null}<p class="soft">{changeText(latest.changeG)} zur Woche davor</p>{/if}
+      {#if trend}<p class="soft">{trendText(trend.perWeekG)}</p>{/if}
     </div>
-    <WeightChart {weeks} height={120} plain />
+    <WeightChart {weeks} {trend} height={120} plain />
   {:else if weeks}
     <p class="soft">Noch nichts eingetragen</p>
   {:else}

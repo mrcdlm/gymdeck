@@ -245,7 +245,7 @@ p.notice {
 }
 
 /* Mit Grundbreite: Wird es daneben eng, rutschen die Knöpfe in die nächste Zeile. */
-.rows > li > span {
+.rows > li > span:not(.value) {
   flex: 1 1 140px;
   min-width: 0;
   overflow-wrap: anywhere;

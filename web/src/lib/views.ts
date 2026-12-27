@@ -6,6 +6,8 @@ export interface View {
   icon: string
   /** Unterseite: Dahin führt der Pfeil oben links. In der installierten App gibt es keinen Zurück-Knopf. */
   parent?: string
+  /** Punkt im Dock, der hier markiert bleibt. Ohne Angabe die Ansicht selbst. */
+  dock?: string
 }
 
 export const start: View = {
@@ -14,6 +16,20 @@ export const start: View = {
   title: 'Übersicht',
   icon: 'M5 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM16 3h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM5 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zM16 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-3a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2z',
 }
+
+/** Kraft, Muskeln und Volumen. */
+export const progressView: View = {
+  path: '/fortschritt',
+  label: 'Fortschritt',
+  title: 'Fortschritt',
+  icon: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+}
+
+/** Zweiter Reiter unter Fortschritt. */
+export const calendarView: View = { path: '/kalender', label: 'Kalender', title: 'Fortschritt', icon: '', dock: '/fortschritt' }
+
+/** Verlauf einer Übung unter /kraft/<ID>. */
+export const exerciseView: View = { path: '/kraft', label: 'Kraftverlauf', title: 'Kraftverlauf', icon: '', parent: '/fortschritt', dock: '/fortschritt' }
 
 /** Die Punkte im Dock. Mehr als fünf mit Beschriftung passen nicht aufs iPhone. */
 export const views: readonly View[] = [
@@ -36,12 +52,7 @@ export const views: readonly View[] = [
     title: 'Körper',
     icon: 'M12 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM5 10h14M12 10v5M9 21l3-6 3 6',
   },
-  {
-    path: '/fortschritt',
-    label: 'Fortschritt',
-    title: 'Fortschritt',
-    icon: 'M3 17l6-6 4 4 8-8M15 7h6v6',
-  },
+  progressView,
 ]
 
 /** Erreichbar über das Zahnrad oben rechts. */
@@ -57,16 +68,17 @@ export const settingsView: View = {
 export const adminView: View = { path: '/verwaltung', label: 'Verwaltung', title: 'Verwaltung', icon: '', parent: '/einstellungen' }
 
 /** Erreichbar über das Training und die Einstellungen. */
-export const plansView: View = { path: '/plaene', label: 'Pläne', title: 'Pläne', icon: '', parent: '/training' }
+export const plansView: View = { path: '/plaene', label: 'Pläne', title: 'Pläne', icon: '', parent: '/training', dock: '/training' }
 
 /** Export und Import, erreichbar über die Einstellungen. */
 export const dataView: View = { path: '/daten', label: 'Daten', title: 'Export und Import', icon: '', parent: '/einstellungen' }
 
-/** Frühere Adressen, die noch in Lesezeichen stehen können. */
-const moved: Record<string, string> = { '/kalender': '/fortschritt' }
+/** ID der Übung aus /kraft/<ID>, sonst leer. */
+export const exerciseOf = (path: string) => /^\/kraft\/([\w-]+)\/?$/.exec(path)?.[1] ?? ''
 
 /** Findet die Ansicht zu einem Pfad. Unbekanntes führt zur Übersicht. */
 export function match(path: string): View {
   const clean = path.replace(/\/+$/, '') || '/'
-  return [...views, settingsView, plansView, dataView, adminView].find((v) => v.path === (moved[clean] ?? clean)) ?? start
+  if (exerciseOf(clean)) return exerciseView
+  return [...views, calendarView, settingsView, plansView, dataView, adminView].find((v) => v.path === clean) ?? start
 }

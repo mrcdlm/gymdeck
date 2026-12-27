@@ -1,4 +1,4 @@
-import { match } from './views'
+import { exerciseOf, match } from './views'
 
 let path = $state(location.pathname)
 
@@ -9,6 +9,10 @@ addEventListener('popstate', () => {
 export const router = {
   get view() {
     return match(path)
+  },
+  /** Übung, deren Verlauf offen ist. */
+  get exercise() {
+    return exerciseOf(path)
   },
 }
 

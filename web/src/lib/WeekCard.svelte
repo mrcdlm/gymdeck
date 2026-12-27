@@ -20,7 +20,7 @@
 </script>
 
 <section class="glass card" aria-labelledby="woche">
-  <a class="title" href="/fortschritt" onclick={navigate}><h2 id="woche">Diese Woche</h2></a>
+  <a class="title" href="/kalender" onclick={navigate}><h2 id="woche">Diese Woche</h2></a>
   <ul>
     {#each week as date, i (date)}
       {const g = $derived(shown.workouts.some((w) => w.date === date))}

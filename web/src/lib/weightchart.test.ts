@@ -28,6 +28,12 @@ describe('weightChart', () => {
     }
     expect(weightChart(weeks, '2026-01-18', 60, box).ticks.length).toBeLessThanOrEqual(5)
   })
+  it('zeichnet die Trendlinie zwischen erstem und letztem Tag', () => {
+    const c = weightChart(weeks, '2026-01-18', 12, box, { from: '2026-01-05', to: '2026-01-18', fromG: 81_500, toG: 79_500, perWeekG: -1000 })
+    expect(c.trend.map((p) => p.x)).toEqual([0, 100])
+    expect(c.trend.map((p) => p.y)).toEqual([0, 100])
+    expect(weightChart(weeks, '2026-01-18', 12, box).trend).toEqual([])
+  })
   it('kommt mit einem oder keinem Wert zurecht', () => {
     const one = weightChart([week('2026-01-05', 80_000, [['2026-01-05', 80_000]])], '2026-01-05', 12, box)
     expect([one.from, one.days[0]!.x, Number.isFinite(one.days[0]!.y)]).toEqual(['2025-12-23', 100, true])

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { navigate, router } from './router.svelte'
-  import { plansView, views } from './views'
+  import { views } from './views'
 
   // Auf einer Unterseite bleibt der Punkt markiert, von dem sie kommt.
-  const current = $derived(router.view === plansView ? plansView.parent : router.view.path)
+  const current = $derived(router.view.dock ?? router.view.path)
 </script>
 
 <nav class="glass" aria-label="Ansichten">

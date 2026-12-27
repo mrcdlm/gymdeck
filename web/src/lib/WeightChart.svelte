@@ -1,13 +1,13 @@
 <script lang="ts">
   import { decimal, longDate, shortDate, today } from './format'
-  import { type Week, weightChart } from './weightchart'
+  import { type Trend, type Week, weightChart } from './weightchart'
 
   /** plain: nur das Bild, ohne Ablesen und Legende. */
-  const { weeks, back = 12, height = 170, plain = false }: { weeks: Week[]; back?: number; height?: number; plain?: boolean } = $props()
+  const { weeks, trend = null, back = 12, height = 170, plain = false }: { weeks: Week[]; trend?: Trend | null; back?: number; height?: number; plain?: boolean } = $props()
 
   let width = $state(320)
   let picked = $state('')
-  const chart = $derived(weightChart(weeks, today(), back, { left: 34, right: width - 8, top: 10, bottom: height - 24 }))
+  const chart = $derived(weightChart(weeks, today(), back, { left: 34, right: width - 8, top: 10, bottom: height - 24 }, trend))
   const day = $derived(chart.days.find((d) => d.date === picked))
   const text = (g: number) => `${decimal(g / 1000, 1)} kg`
   const label = $derived.by(() => {
@@ -31,7 +31,7 @@
         {#if day}
           {longDate(day.date)}: <strong>{text(day.weightG)}</strong>
         {:else}
-          <span class="key line"></span>Wochenschnitt <span class="key dot"></span>Tageswerte
+          <span class="key line"></span>Wochenschnitt <span class="key dot"></span>Tageswerte {#if trend}<span class="key dashes"></span>Trend{/if}
         {/if}
       </figcaption>
     {/if}
@@ -44,6 +44,7 @@
       <text x={width - 8} y={height - 4} text-anchor="end">{shortDate(chart.to)}</text>
       {#if day}<line class="cursor" x1={day.x} x2={day.x} y1="10" y2={height - 24} />{/if}
       {#each chart.days as d (d.date)}<circle class={['day', { picked: d === day }]} cx={d.x} cy={d.y} r={d === day ? 5 : 2.5} />{/each}
+      {#if chart.trend.length}<polyline class="trend" points={chart.trend.map((p) => `${p.x},${p.y}`).join(' ')} />{/if}
       <polyline points={chart.means.map((m) => `${m.x},${m.y}`).join(' ')} />
       {#each chart.means as m (m.monday)}<circle class="mean" cx={m.x} cy={m.y} r="4.5" />{/each}
     </svg>
@@ -77,6 +78,11 @@
     height: 2px;
     background: var(--accent);
   }
+  .dashes {
+    width: 16px;
+    margin-left: 10px;
+    border-top: 2px dashed var(--accent-2);
+  }
   .dot {
     width: 5px;
     height: 5px;
@@ -105,6 +111,10 @@
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  .trend {
+    stroke: var(--accent-2);
+    stroke-dasharray: 6 5;
   }
   .day {
     fill: rgb(255 255 255 / 0.55);

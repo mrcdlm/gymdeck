@@ -3,9 +3,11 @@
   import Account from './lib/Account.svelte'
   import Admin from './lib/Admin.svelte'
   import Body from './lib/Body.svelte'
+  import Calendar from './lib/Calendar.svelte'
   import Cardio from './lib/Cardio.svelte'
   import Data from './lib/Data.svelte'
   import Dock from './lib/Dock.svelte'
+  import ExerciseProgress from './lib/ExerciseProgress.svelte'
   import { gym, open, resume, sync } from './lib/gym.svelte'
   import Login from './lib/Login.svelte'
   import Overview from './lib/Overview.svelte'
@@ -14,7 +16,7 @@
   import { navigate, router } from './lib/router.svelte'
   import { refresh, session } from './lib/session.svelte'
   import Training from './lib/Training.svelte'
-  import { adminView, dataView, plansView, settingsView, start } from './lib/views'
+  import { adminView, calendarView, dataView, exerciseView, plansView, settingsView, start } from './lib/views'
   import Workout from './lib/Workout.svelte'
 
   let online = $state(navigator.onLine)
@@ -96,6 +98,10 @@
         <Account />
       {:else if view.path === '/fortschritt'}
         <Progress />
+      {:else if view === calendarView}
+        <Calendar />
+      {:else if view === exerciseView}
+        {#key router.exercise}<ExerciseProgress id={router.exercise} />{/key}
       {:else}
         <Overview />
       {/if}
