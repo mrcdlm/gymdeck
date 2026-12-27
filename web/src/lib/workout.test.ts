@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
 import {
   afterSet,
+  cleanSettings,
   defaultPlan,
   endTime,
   type Entry,
+  type Exercise,
   isOpen,
+  keepUnsent,
   linkSuperset,
   move,
   nextExercise,
   reconcile,
   regroup,
+  settingNames,
   settle,
   stamp,
   startWorkout,
@@ -135,6 +139,28 @@ describe('Abgleich', () => {
     const list = reconcile([entry(workout('a')), entry(workout('weg'))], [workout('a', [], { note: 'Server' }), workout('neu', [], { date: '2026-01-07' })])
     expect(list.map((e) => e.workout.id)).toEqual(['neu', 'a'])
     expect(list[1]).toMatchObject({ workout: { note: 'Server' }, goals: { g: {} } })
+  })
+})
+
+describe('Einstellungen einer Übung', () => {
+  const x = (id: string, more: Partial<Exercise> = {}): Exercise => ({ id, name: id, kind: 'weight', stepG: 5000, muscles: [], archived: false, ...more })
+  const seat = [{ name: 'Sitzhöhe', value: '4' }]
+
+  it('behält beim Abgleich, was noch nicht übertragen ist', () => {
+    const local = [x('a', { settings: seat, unsent: 7 }), x('b', { settings: seat }), x('weg', { settings: seat, unsent: 7 })]
+    const server = [x('a', { name: 'umbenannt', settings: [] }), x('b', { settings: [] }), x('neu')]
+    expect(keepUnsent(local, server)).toEqual([x('a', { name: 'umbenannt', settings: seat, unsent: 7 }), x('b', { settings: [] }), x('neu')])
+  })
+
+  it('räumt Eingaben auf und verlangt nur einen Namen', () => {
+    expect(cleanSettings([{ name: ' Sitzhöhe ', value: '4 ' }, { name: '', value: ' ' }, { name: 'Füße eng', value: '' }])).toEqual([...seat, { name: 'Füße eng', value: '' }])
+    expect(cleanSettings([{ name: ' ', value: '4' }])).toBeNull()
+  })
+
+  it('schlägt zuerst eigene Namen vor und nie einen doppelt', () => {
+    const own = [x('a', { settings: [...seat, { name: 'Polster', value: '2' }] }), x('b', { settings: [{ name: 'Polster', value: '3' }] }), x('c')]
+    expect(settingNames(own, [])).toEqual(['Polster', 'Sitzhöhe', 'Rückenlehne', 'Griff'])
+    expect(settingNames(own, [{ name: 'Polster ', value: '' }])).toEqual(['Sitzhöhe', 'Rückenlehne', 'Griff', 'Fußposition'])
   })
 })
 

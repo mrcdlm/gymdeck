@@ -9,8 +9,8 @@ import (
 // WorkingSets liefert alle Arbeitssätze nach Trainings geordnet, ältestes zuerst. exerciseID schränkt ein, leer = alle Übungen.
 func (s *Store) WorkingSets(ctx context.Context, userID, exerciseID string) ([]training.Done, error) {
 	return query(ctx, s.db, func(d *training.Done) []any {
-		return []any{&d.WorkoutID, &d.Date, &d.Day, &d.ExerciseID, &d.Kind, &d.WeightG, &d.Value}
-	}, `SELECT w.id, w.local_date, w.day_name, x.id, x.kind, s.weight_g, s.value FROM workout w
+		return []any{&d.WorkoutID, &d.Date, &d.DayID, &d.Day, &d.ExerciseID, &d.Kind, &d.WeightG, &d.Value}
+	}, `SELECT w.id, w.local_date, coalesce(w.day_id, ''), w.day_name, x.id, x.kind, s.weight_g, s.value FROM workout w
 		JOIN workout_exercise e ON e.workout_id = w.id AND e.removed = 0
 		JOIN exercise x ON x.id = e.exercise_id
 		JOIN workout_set s ON s.workout_exercise_id = e.id AND s.deleted = 0 AND s.warmup = 0

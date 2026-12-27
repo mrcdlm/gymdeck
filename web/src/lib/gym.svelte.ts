@@ -10,11 +10,13 @@ import {
   type Goal,
   isOpen,
   isRunning,
+  keepUnsent,
   newestFirst,
   type Overview,
   type Program,
   type ProgramDay,
   reconcile,
+  type Setting,
   settle,
   stamp,
   startWorkout,
@@ -58,9 +60,9 @@ export const gym = {
   get running(): Workout | undefined {
     return entries.find((e) => isRunning(e.workout))?.workout
   },
-  /** Anzahl der Trainings mit Änderungen, die nur auf diesem Gerät liegen. */
+  /** Anzahl der Trainings und Übungen mit Änderungen, die nur auf diesem Gerät liegen. */
   get waiting() {
-    return entries.filter(isOpen).length
+    return entries.filter(isOpen).length + unsent().length
   },
   get sync() {
     return sync_
@@ -92,9 +94,13 @@ export const gym = {
   /** Das Ziel vom Server geht vor. Ohne Empfang gilt das vom Beginn des Trainings. */
   goal: (workoutId: string, exerciseId: string): Goal | undefined =>
     overview?.goals[exerciseId] ?? entries.find((e) => e.workout.id === workoutId)?.goals[exerciseId],
+  /** Ist etwas an diesem Training noch nicht übertragen? */
+  isOpen: (workoutId: string) => entries.some((e) => e.workout.id === workoutId && isOpen(e)),
   /** Wartet dieser Teil eines Trainings noch auf die Übertragung? */
   isWaiting: (workoutId: string, id: string) => entries.find((e) => e.workout.id === workoutId)?.open[id] !== undefined,
 }
+
+const unsent = () => (overview?.exercises ?? []).filter((e) => e.unsent)
 
 interface Batch {
   owner: string
@@ -234,6 +240,15 @@ async function once() {
       }
       if (user !== owner) return
     }
+    for (const e of unsent()) {
+      try {
+        await pushSettings(owner, e.id)
+      } catch (err) {
+        if (!(err instanceof ApiError) || err.status === 0 || err.status === 401 || err.status >= 500) throw err
+        failed = `Einstellungen wurden nicht übertragen: ${message(err)}`
+      }
+      if (user !== owner) return
+    }
     if (pull) {
       pull = false
       try {
@@ -272,6 +287,22 @@ async function push(owner: string, id: string) {
   persistEntry(after)
 }
 
+async function pushSettings(owner: string, id: string) {
+  const e = gym.exercise(id)
+  if (!e) return
+  const { settings, unsent: sent } = $state.snapshot(e)
+  try {
+    await authed('PUT', `/exercises/${id}/settings`, { settings })
+  } catch (err) {
+    // Die Übung gibt es nicht mehr, also auch nichts zu übertragen.
+    if (!(err instanceof ApiError && err.status === 404)) throw err
+  }
+  const after = gym.exercise(id)
+  if (user !== owner || after?.unsent !== sent) return
+  delete after?.unsent
+  persistAll()
+}
+
 /** Wurde eine Übung inzwischen woanders gelöscht, legt das Gerät sie wieder an. Sonst ginge das Training verloren. */
 async function restoreExercises(w: Workout) {
   const { exercises } = await authed<Overview>('GET', '/training')
@@ -281,7 +312,7 @@ async function restoreExercises(w: Workout) {
     const e = $state.snapshot(gym.exercise(id))
     if (!e) continue
     const taken = exercises.some((x) => x.name.toLowerCase() === e.name.toLowerCase())
-    const { id: _, ...body } = { ...e, name: taken ? `${e.name.slice(0, 60)} (${id.slice(0, 4)})` : e.name, archived: true }
+    const { id: _, unsent: __, ...body } = { ...e, name: taken ? `${e.name.slice(0, 60)} (${id.slice(0, 4)})` : e.name, archived: true }
     await authed('PUT', `/exercises/${id}`, body)
   }
 }
@@ -289,7 +320,7 @@ async function restoreExercises(w: Workout) {
 const isWaiting = (id: string) => entries.some((e) => e.workout.id === id && isOpen(e))
 
 function apply({ workouts, ...rest }: Overview & { workouts: Workout[] }) {
-  overview = rest
+  overview = { ...rest, exercises: keepUnsent($state.snapshot(overview?.exercises ?? []), rest.exercises) }
   // Was aus der Liste der neuesten herausfällt, aber schon angezeigt wurde, bleibt sichtbar.
   const recent = new Set(workouts.map((w) => w.id))
   const dropped = entries.map((e) => e.workout).filter((w) => !isWaiting(w.id) && !w.deleted && !recent.has(w.id) && seen.has(w.id))
@@ -342,6 +373,24 @@ export async function loadOlder(): Promise<boolean> {
 export async function openWorkout(id: string) {
   while (!gym.workout(id)) if (!(await loadOlder())) throw new ApiError(404, 'Dieses Training gibt es nicht mehr')
   selected = id
+}
+
+/** Ändert die Einstellungen einer Übung. Geht auch ohne Empfang, denn meistens steht man dabei am Gerät. */
+export function setSettings(id: string, settings: Setting[]) {
+  const e = gym.exercise(id)
+  if (!e) return
+  e.settings = settings
+  e.unsent = stamp(e.unsent ?? 0)
+  persistAll()
+  void sync(false)
+}
+
+/** Speichert eine ganze Übung. Was der Editor schickt, ersetzt auch noch nicht übertragene Einstellungen. */
+export async function saveExercise(e: Exercise) {
+  const { id, unsent: _, ...body } = e
+  await authed('PUT', `/exercises/${id}`, body)
+  delete gym.exercise(id)?.unsent
+  await sync()
 }
 
 /** Änderungen an Plänen und Übungen gehen direkt an den Server, danach kommt der neue Stand. */

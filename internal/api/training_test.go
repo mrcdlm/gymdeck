@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mrcdlm/gymdeck/internal/store"
+	"github.com/mrcdlm/gymdeck/internal/training"
 )
 
 func uid(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
@@ -114,6 +115,61 @@ func TestTrainingFlow(t *testing.T) {
 	}
 }
 
+func TestSettings(t *testing.T) {
+	d := newApp(t).setup()
+	e := store.Exercise{ID: uid(1), Name: "Erfundene Übung", Kind: "weight", StepG: 2500, Muscles: []string{"Waden"}}
+	check := func(want ...store.Setting) {
+		t.Helper()
+		if got := d.overview().Exercises[0]; !reflect.DeepEqual(got.Settings, append([]store.Setting{}, want...)) || got.StepG != 2500 {
+			t.Errorf("%+v, erwartet %+v", got, want)
+		}
+	}
+	d.put("/api/exercises/"+e.ID, e, 204)
+	check()
+	path := "/api/exercises/" + e.ID + "/settings"
+	d.do("PUT", path, `{"settings":[{"name":" Sitzhöhe ","value":"4"},{"name":"Füße eng","value":""}]}`, 204)
+	want := []store.Setting{{Name: "Sitzhöhe", Value: "4"}, {Name: "Füße eng"}}
+	check(want...)
+	// Ein älteres Gerät kennt die Einstellungen nicht und darf sie nicht löschen.
+	d.do("PUT", "/api/exercises/"+e.ID, `{"name":"Erfundene Übung","kind":"weight","stepG":2500,"muscles":[],"archived":false}`, 204)
+	check(want...)
+	d.do("PUT", path, `{"settings":[{"name":"","value":"4"}]}`, 422)
+	d.do("PUT", "/api/exercises/"+uid(9)+"/settings", `{"settings":[]}`, 404)
+	check(want...)
+	d.do("PUT", path, `{"settings":[]}`, 204)
+	check()
+}
+
+func TestStuckGoalAndSummary(t *testing.T) {
+	d := newApp(t).setup()
+	d.do("POST", "/api/programs/template", "", 204)
+	o := d.overview()
+	first := o.Programs[0].Days[0].Exercises[0]
+	for i, day := range []string{"05", "07", "09", "12"} {
+		if g := d.overview().Goals[first.ID]; g.Lowered {
+			t.Errorf("zu früh gesenkt: %+v", g)
+		}
+		w := train(o, 100*(i+1), "2026-01-"+day, 1, 10, 9, 8)
+		d.put("/api/workouts/"+w.ID, w, 204)
+	}
+	if g := d.overview().Goals[first.ID]; !reflect.DeepEqual(g, goalJSON{WeightG: 70000, Values: []int{}, Lowered: true}) {
+		t.Errorf("Ziel bei Stillstand: %+v", g)
+	}
+
+	w := train(o, 500, "2026-01-14", 1, 12, 9, 8)
+	d.put("/api/workouts/"+w.ID, w, 204)
+	b, _ := json.Marshal(d.do("GET", "/api/workouts/"+w.ID+"/summary", "", 200))
+	var s training.Summary
+	if err := json.Unmarshal(b, &s); err != nil {
+		t.Fatal(err)
+	}
+	if s.Sets != 3 || s.VolumeG != 80000*29 || s.Previous == nil || s.Previous.Date != "2026-01-12" || s.Previous.ChangeG != 160000 ||
+		len(s.Records) != 1 || s.Records[0].ExerciseID != first.ExerciseID || s.Records[0].Score != 112000 || s.Records[0].Before != 106667 {
+		t.Errorf("%s", b)
+	}
+	d.do("GET", "/api/workouts/"+uid(999)+"/summary", "", 404)
+}
+
 func TestTrainingOfOthersIsNotFound(t *testing.T) {
 	d := newApp(t).setup()
 	other := d.invite("Max")
@@ -127,6 +183,8 @@ func TestTrainingOfOthersIsNotFound(t *testing.T) {
 	p, e := o.Programs[0], o.Exercises[0]
 	other.put("/api/exercises/"+e.ID, e, 404)
 	other.do("DELETE", "/api/exercises/"+e.ID, "", 404)
+	other.do("PUT", "/api/exercises/"+e.ID+"/settings", `{"settings":[{"name":"Sitz","value":"9"}]}`, 404)
+	other.do("GET", "/api/workouts/"+w.ID+"/summary", "", 404)
 	other.put("/api/programs/"+p.ID, p, 404)
 	other.do("POST", "/api/programs/"+p.ID+"/activate", "", 404)
 	other.do("DELETE", "/api/programs/"+p.ID, "", 404)
@@ -199,6 +257,9 @@ func TestTrainingInputIsChecked(t *testing.T) {
 	exercise(422, func(e *store.Exercise) { e.StepG = -1 })
 	exercise(422, func(e *store.Exercise) { e.Muscles = []string{"Nase"} })
 	exercise(409, func(e *store.Exercise) { e.Name = " beinpresse " })
+	exercise(422, func(e *store.Exercise) { e.Settings = []store.Setting{{Name: " ", Value: "4"}} })
+	exercise(422, func(e *store.Exercise) { e.Settings = []store.Setting{{Name: "Sitz", Value: strings.Repeat("4", 41)}} })
+	exercise(422, func(e *store.Exercise) { e.Settings = make([]store.Setting, store.MaxSettings+1) })
 	exercise(204, func(*store.Exercise) {})
 	d.do("DELETE", "/api/exercises/"+o.Programs[0].Days[0].Exercises[0].ExerciseID, "", 409)
 

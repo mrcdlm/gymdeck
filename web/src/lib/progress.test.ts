@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percentText, type Point, pointText, scoreText, type Strength, strengthChart, strongest, volumeText } from './progress'
+import { percentText, type Point, pointText, scoreText, type Strength, strengthChart, strongest, volumeChange, volumeText } from './progress'
 
 // Alle Werte sind erfunden.
 const point = (date: string, score: number): Point => ({ workoutId: date, date, day: 'Plan A', score, weightG: 90_000, value: 10, volumeG: 0 })
@@ -13,6 +13,7 @@ describe('Texte', () => {
     expect(scoreText('seconds', 60)).toBe('60 s')
     expect([percentText(20), percentText(-3), percentText(0)]).toEqual(['+20 %', '−3 %', '±0 %'])
     expect(volumeText(6_500_400)).toBe('6.500 kg')
+    expect([1_380_000, -1_380_000, 400, 0].map(volumeChange)).toEqual(['+1.380 kg', '−1.380 kg', '±0 kg', '±0 kg'])
   })
   it('nennt den besten Satz je nach Satzart', () => {
     const p = point('2026-01-05', 0)

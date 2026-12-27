@@ -97,6 +97,7 @@ func TestExportAndImport(t *testing.T) {
 	old.do("PUT", "/api/body-weight/2026-01-05", `{"weightG":80400}`, 204)
 	old.do("PUT", "/api/body-weight/2026-01-06", `{"weightG":99900}`, 204)
 	old.do("DELETE", "/api/body-weight/2026-01-06", "", 204)
+	old.do("PUT", "/api/exercises/"+o.Exercises[0].ID+"/settings", `{"settings":[{"name":"Sitzhöhe","value":"4"}]}`, 204)
 	file := old.download("/api/export/gymdeck.json")
 	if strings.Contains(file, uid(401)) || strings.Contains(file, "99.9") || strings.Contains(file, uid(300)) {
 		t.Error("Gelöschtes im Export")

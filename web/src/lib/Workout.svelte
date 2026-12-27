@@ -6,6 +6,8 @@
   import Rest from './Rest.svelte'
   import { rest } from './rest.svelte'
   import Sets from './Sets.svelte'
+  import Settings from './Settings.svelte'
+  import Summary from './Summary.svelte'
   import {
     activeExercises,
     afterSet,
@@ -41,6 +43,7 @@
   let now = $state(Date.now())
   let heading = $state<HTMLElement>()
   let confirmDelete = $state(false)
+  let finished = $state(false)
 
   $effect(() => {
     if (!running) return
@@ -128,7 +131,10 @@
   function finish() {
     editWorkout({ endedAt: endTime(workout) })
     rest.stop()
-    close()
+    // Das Training bleibt offen und zeigt oben den Abschluss.
+    finished = true
+    scrollTo(0, 0)
+    heading?.focus({ preventScroll: true })
     void sync()
   }
 
@@ -165,14 +171,17 @@
       {#if running}
         {goal?.new ? 'Neu · ' : 'Ziel heute: '}{goalText(current, goal, kind)}
         {#if goal?.raised}<span class="raised">Gewicht erhöht</span>{/if}
+        {#if goal?.lowered}<span class="raised">Gewicht gesenkt</span>{/if}
       {:else}
         Geplant: {goalText(current, undefined, kind)}
       {/if}
     </p>
+    {#if goal?.lowered}<p>Drei Trainings ohne Fortschritt: Bau mit weniger Gewicht neu auf.</p>{/if}
     {#if partners.length}<p>Supersatz mit {partners.map((e) => nameOf(e.exerciseId)).join(' und ')}</p>{/if}
     {#if current.note}<p>{current.note}</p>{/if}
   </header>
 
+  {#if running && exercise?.settings?.length}{#key exercise.id}<Settings {exercise} />{/key}{/if}
   <Rest />
   {#key current.id}
     {const id = $derived(current.id)}
@@ -196,6 +205,8 @@
     </section>
   {/if}
 
+  {#if running && exercise && !exercise.settings?.length}{#key exercise.id}<Settings {exercise} />{/key}{/if}
+
   {#key current.id}<details class="glass">
     <summary>{running ? 'Nur heute ändern' : 'Ändern'}</summary>
     <div class="buttons">
@@ -213,6 +224,7 @@
     {#if workout.startedAt && !running}<p>{minutes} min</p>{/if}
   </header>
   <Rest />
+  {#if !running && list.some((e) => workingSets(e).length > 0)}<Summary {workout} {finished} />{/if}
   <section class="glass card" aria-label="Übungen">
     <ul class="rows">
       {#each list as e, i (e.id)}
@@ -317,7 +329,6 @@
     font-variant-numeric: tabular-nums;
   }
   .raised {
-    margin-left: 4px;
     padding: 2px 10px;
     border-radius: 999px;
     background: rgb(14 18 36 / 0.6);

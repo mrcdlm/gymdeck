@@ -37,25 +37,35 @@ type Goal struct {
 	Values []int
 	New    bool // keine Historie
 	Raised bool // Gewicht wurde gerade erhöht
+	// Lowered: Seit einigen Trainings geht es nicht voran, deshalb mit weniger Gewicht neu aufbauen.
+	Lowered bool
 }
 
 // secondsStep ist der Schritt bei Übungen auf Zeit, sonst steigt es um eine Wiederholung.
 const secondsStep = 5
 
-// Next schlägt nach der doppelten Progression das nächste Ziel vor. last sind die Sätze des letzten
-// Trainings mit dieser Übung, stepG ist die Gewichtsstufe.
-func Next(kind Kind, stepG int, t Target, last []Set) Goal {
-	last = slices.DeleteFunc(slices.Clone(last), func(s Set) bool { return s.Warmup })
+// HistoryLen ist die Zahl der Trainings, die Next höchstens braucht.
+const HistoryLen = 8
+
+// Next schlägt nach der doppelten Progression das nächste Ziel vor. history sind die Sätze der letzten
+// Trainings mit dieser Übung, neuestes zuerst, stepG ist die Gewichtsstufe.
+func Next(kind Kind, stepG int, t Target, history ...[]Set) Goal {
+	var last []Set
+	if len(history) > 0 {
+		last = working(history[0])
+	}
 	if len(last) == 0 {
 		return Goal{New: true}
 	}
-	// Bei gemischten Gewichten zählt das niedrigste.
-	weight := slices.MinFunc(last, func(a, b Set) int { return a.WeightG - b.WeightG }).WeightG
+	weight := lowest(last)
 
 	planned := last[:min(len(last), t.Sets)]
 	done := len(planned) == t.Sets && !slices.ContainsFunc(planned, func(s Set) bool { return s.Value < t.Max })
 	if done && kind != KindTime && stepG > 0 {
 		return Goal{WeightG: weight + stepG, Raised: true}
+	}
+	if less := lighter(kind, stepG, weight); !done && less < weight && stuck(t, history) {
+		return Goal{WeightG: less, Lowered: true}
 	}
 	step := 1
 	if kind == KindTime {
@@ -70,6 +80,50 @@ func Next(kind Kind, stepG int, t Target, last []Set) Goal {
 		}
 	}
 	return g
+}
+
+func working(sets []Set) []Set {
+	return slices.DeleteFunc(slices.Clone(sets), func(s Set) bool { return s.Warmup })
+}
+
+// lowest ist das Gewicht eines Trainings: Bei gemischten Gewichten zählt das niedrigste.
+func lowest(sets []Set) int {
+	return slices.MinFunc(sets, func(a, b Set) int { return a.WeightG - b.WeightG }).WeightG
+}
+
+// stuckAfter: So viele Trainings ohne Fortschritt gelten als Stillstand.
+const stuckAfter = 3
+
+// stuck erkennt Stillstand: Mit demselben Gewicht waren die letzten drei Trainings nicht besser als das beste davor.
+// Verglichen wird die Summe der geplanten Sätze. Wer sich zuletzt gesteigert hat, etwa nach einer Pause, steht nicht still.
+func stuck(t Target, history [][]Set) bool {
+	var totals []int // neuestes zuerst, nur solange das Gewicht gleich ist
+	for _, sets := range history {
+		sets = working(sets)
+		if len(sets) == 0 || lowest(sets) != lowest(working(history[0])) {
+			break
+		}
+		total := 0
+		for _, s := range sets[:min(len(sets), t.Sets)] {
+			total += s.Value
+		}
+		totals = append(totals, total)
+	}
+	return len(totals) > stuckAfter && totals[0] <= totals[1] &&
+		slices.Max(totals[:stuckAfter]) <= slices.Max(totals[stuckAfter:])
+}
+
+// lighter senkt um etwa 10 %, in ganzen Stufen und mindestens um eine. Wäre das mehr als ein Viertel oder gibt es
+// nichts zu senken, bleibt das Gewicht. Beim Körpergewicht darf das Zusatzgewicht ganz wegfallen.
+func lighter(kind Kind, stepG, weight int) int {
+	if stepG <= 0 {
+		return weight
+	}
+	cut := max(1, (weight+5*stepG)/(10*stepG)) * stepG
+	if cut > weight || kind != KindBodyweight && 4*cut > weight {
+		return weight
+	}
+	return weight - cut
 }
 
 // Schedule bestimmt, welche Einheit als Nächstes dran ist.

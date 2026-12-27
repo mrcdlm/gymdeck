@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -26,7 +27,17 @@ type Exercise struct {
 	StepG    int           `json:"stepG"`
 	Muscles  []string      `json:"muscles"`
 	Archived bool          `json:"archived"`
+	Settings []Setting     `json:"settings"` // nil beim Speichern = unverändert
 }
+
+// Setting ist eine frei benannte Einstellung, z. B. „Sitzhöhe“ mit „4“. Der Wert darf fehlen.
+type Setting struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
+}
+
+// MaxSettings ist die Höchstzahl der Einstellungen je Übung.
+const MaxSettings = 12
 
 // Plan ist die Vorgabe für eine Übung, im Programm und als Kopie im Training.
 type Plan struct {
@@ -122,8 +133,8 @@ func (s *Store) Exercises(ctx context.Context, userID string) ([]Exercise, error
 
 func loadExercises(ctx context.Context, db queryer, userID string) ([]Exercise, error) {
 	return query(ctx, db, func(e *Exercise) []any {
-		return []any{&e.ID, &e.Name, &e.Kind, &e.StepG, &e.Archived, listScan{&e.Muscles}}
-	}, `SELECT e.id, e.name, e.kind, e.step_g, e.archived,
+		return []any{&e.ID, &e.Name, &e.Kind, &e.StepG, &e.Archived, settingsScan{&e.Settings}, listScan{&e.Muscles}}
+	}, `SELECT e.id, e.name, e.kind, e.step_g, e.archived, e.settings,
 			coalesce((SELECT group_concat(muscle, ',') FROM exercise_muscle WHERE exercise_id = e.id), '')
 		FROM exercise e WHERE e.user_id = ? ORDER BY e.name`, userID)
 }
@@ -139,12 +150,44 @@ func (l listScan) Scan(v any) error {
 	return nil
 }
 
+type settingsScan struct{ list *[]Setting }
+
+func (l settingsScan) Scan(v any) error {
+	text, ok := v.(string)
+	if !ok {
+		return errors.New("Einstellungen sind kein Text")
+	}
+	return json.Unmarshal([]byte(text), l.list)
+}
+
+// settingsText ist nil, wenn sich nichts ändern soll.
+func settingsText(list []Setting) (any, error) {
+	if list == nil {
+		return nil, nil
+	}
+	b, err := json.Marshal(list)
+	return string(b), err
+}
+
+// SaveSettings ersetzt nur die Einstellungen einer Übung.
+func (s *Store) SaveSettings(ctx context.Context, userID, id string, list []Setting) error {
+	text, err := settingsText(append([]Setting{}, list...))
+	if err != nil {
+		return err
+	}
+	return must(s.db.ExecContext(ctx, `UPDATE exercise SET settings = ? WHERE user_id = ? AND id = ?`, text, userID, id))
+}
+
 func (s *Store) SaveExercise(ctx context.Context, userID string, e Exercise, now time.Time) error {
 	return s.tx(ctx, func(tx *sql.Tx) error { return saveExercise(ctx, tx, userID, e, now) })
 }
 
 func saveExercise(ctx context.Context, tx *sql.Tx, userID string, e Exercise, now time.Time) error {
 	exists, err := owned(ctx, tx, "exercise", "user_id", e.ID, userID, userID)
+	if err != nil {
+		return err
+	}
+	settings, err := settingsText(e.Settings)
 	if err != nil {
 		return err
 	}
@@ -160,10 +203,11 @@ func saveExercise(ctx context.Context, tx *sql.Tx, userID string, e Exercise, no
 	case kindFixed:
 		return ErrKindFixed
 	case exists:
-		_, err = tx.ExecContext(ctx, `UPDATE exercise SET name = ?, kind = ?, step_g = ?, archived = ? WHERE id = ?`, e.Name, e.Kind, e.StepG, e.Archived, e.ID)
+		_, err = tx.ExecContext(ctx, `UPDATE exercise SET name = ?, kind = ?, step_g = ?, archived = ?, settings = coalesce(?, settings) WHERE id = ?`,
+			e.Name, e.Kind, e.StepG, e.Archived, settings, e.ID)
 	default:
-		_, err = tx.ExecContext(ctx, `INSERT INTO exercise (id, user_id, name, kind, step_g, archived, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-			e.ID, userID, e.Name, e.Kind, e.StepG, e.Archived, stampUTC(now))
+		_, err = tx.ExecContext(ctx, `INSERT INTO exercise (id, user_id, name, kind, step_g, archived, settings, created_at) VALUES (?, ?, ?, ?, ?, ?, coalesce(?, '[]'), ?)`,
+			e.ID, userID, e.Name, e.Kind, e.StepG, e.Archived, settings, stampUTC(now))
 	}
 	if err != nil {
 		return err
@@ -530,29 +574,32 @@ func (w Workout) Running(now time.Time) bool {
 // forgottenAfter: So lange nach dem Beginn gilt ein nicht beendetes Training als laufend.
 const forgottenAfter = 12 * time.Hour
 
-// LastSets sucht das letzte Training mit dieser Übung, egal in welcher Einheit. Ohne Historie ist Sets leer.
+// LastSets liefert die letzten n Trainings mit dieser Übung, egal in welcher Einheit, neuestes zuerst.
 // Ein laufendes Training zählt noch nicht, sonst würden sich die Ziele nach jedem Satz verschieben.
-func (s *Store) LastSets(ctx context.Context, userID, exerciseID string, now time.Time) (Last, error) {
-	var out Last
-	var id string
-	err := s.db.QueryRowContext(ctx, `SELECT we.id, w.local_date FROM workout_exercise we JOIN workout w ON w.id = we.workout_id
+func (s *Store) LastSets(ctx context.Context, userID, exerciseID string, now time.Time, n int) ([]Last, error) {
+	type found struct{ id, date string }
+	list, err := query(ctx, s.db, func(f *found) []any { return []any{&f.id, &f.date} }, `SELECT we.id, w.local_date FROM workout_exercise we JOIN workout w ON w.id = we.workout_id
 		WHERE we.user_id = ? AND we.exercise_id = ? AND we.removed = 0 AND w.deleted = 0
 			AND NOT (w.ended_at IS NULL AND coalesce(w.started_at, '') > ?)
 			AND EXISTS (SELECT 1 FROM workout_set s WHERE s.workout_exercise_id = we.id AND s.deleted = 0 AND s.warmup = 0)
-		ORDER BY `+workoutOrder+` LIMIT 1`, userID, exerciseID, stampUTC(now.Add(-forgottenAfter))).Scan(&id, &out.Date)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Last{}, nil
-	}
+		ORDER BY `+workoutOrder+` LIMIT ?`, userID, exerciseID, stampUTC(now.Add(-forgottenAfter)), n)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
-	sets, err := s.sets(ctx, userID, id)
-	for _, x := range sets {
-		if !x.Warmup {
-			out.Sets = append(out.Sets, training.Set{WeightG: x.WeightG, Value: x.Value})
+	out := make([]Last, len(list))
+	for i, f := range list {
+		sets, err := s.sets(ctx, userID, f.id)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Date = f.date
+		for _, x := range sets {
+			if !x.Warmup {
+				out[i].Sets = append(out[i].Sets, training.Set{WeightG: x.WeightG, Value: x.Value})
+			}
 		}
 	}
-	return out, err
+	return out, nil
 }
 
 // LastDay liefert die zuletzt trainierte Einheit eines Programms und ihr Datum, sonst "".

@@ -51,7 +51,7 @@ const example = `{
 func state() store.State {
 	plan := store.Plan{ExerciseID: uid(1), Sets: 3, Min: 8, Max: 12, RestS: 90}
 	return store.State{
-		Exercises: []store.Exercise{{ID: uid(1), Name: "Beinpresse", Kind: training.KindWeight, StepG: 5000, Muscles: []string{"Gesäß"}}},
+		Exercises: []store.Exercise{{ID: uid(1), Name: "Beinpresse", Kind: training.KindWeight, StepG: 5000, Muscles: []string{"Gesäß"}, Settings: []store.Setting{}}},
 		Programs: []store.Program{{ID: uid(10), Name: "Ganzkörper", Schedule: training.ScheduleRotation, Active: true, Days: []store.ProgramDay{
 			{ID: uid(11), Name: "Plan A", Exercises: []store.ProgramExercise{{ID: uid(12), Plan: plan}}}}}},
 	}
@@ -231,8 +231,8 @@ func full() store.State {
 	start, end := now.Add(-48*time.Hour), now.Add(-47*time.Hour)
 	s := state()
 	s.Exercises = append(s.Exercises,
-		store.Exercise{ID: uid(2), Name: "Klimmzug", Kind: training.KindBodyweight, StepG: 1250, Muscles: []string{}, Archived: true},
-		store.Exercise{ID: uid(3), Name: "=Plank; \"lang\"", Kind: training.KindTime, StepG: 0, Muscles: []string{"Bauch"}})
+		store.Exercise{ID: uid(2), Name: "Klimmzug", Kind: training.KindBodyweight, StepG: 1250, Muscles: []string{}, Archived: true, Settings: []store.Setting{{Name: "Griff", Value: "breit; außen"}, {Name: "ohne Schuhe"}}},
+		store.Exercise{ID: uid(3), Name: "=Plank; \"lang\"", Kind: training.KindTime, StepG: 0, Muscles: []string{"Bauch"}, Settings: []store.Setting{}})
 	s.Programs[0].CreatedAt = now.Add(-100 * time.Hour)
 	s.Programs[0].Active = false
 	s.Programs[0].Days[0].Exercises[0].Superset = 2

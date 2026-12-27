@@ -82,7 +82,15 @@ test.describe('Training ohne Empfang', () => {
       await page.getByRole('button', { name: i < 5 ? /^Weiter: / : 'Zum Abschluss' }).tap()
     }
     await page.getByRole('button', { name: 'Training abschließen' }).tap()
+    const summary = page.getByRole('region', { name: 'Geschafft!' })
     await expect(page.getByRole('status').first()).toHaveText('Offline · Noch nicht übertragen')
+    await expect(summary).toContainText('16 Sätze')
+    await expect(summary).toContainText('sobald das Training übertragen ist')
+
+    await page.context().setOffline(false)
+    await expect(summary).toContainText('kg Volumen')
+    await page.context().setOffline(true)
+    await page.getByRole('button', { name: 'Fertig' }).tap()
     await expect(page.getByRole('region', { name: 'Bisherige Trainings' })).toContainText('16 Sätze')
 
     await page.context().setOffline(false)
@@ -94,6 +102,31 @@ test.describe('Training ohne Empfang', () => {
     expect(workouts[0].exercises.map((e: { done: { weightG: number; value: number }[] }) => e.done.map((s) => [s.weightG, s.value]))).toEqual(
       names.map((_, i) => Array(i < 4 ? 3 : 2).fill([40_000 + i * 1000, [8, 8, 8, 10, 8, 10][i]])),
     )
+    await page.context().close()
+  })
+
+  test('Einstellungen am Gerät gehen auch ohne Empfang', async ({ browser, page: admin }, info) => {
+    const page = await newUser(browser, admin, info, 'Sitz')
+    await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
+    await page.getByRole('button', { name: 'Plan A starten' }).tap()
+    await page.context().route('**/api/**', (r) => r.abort())
+    await page.getByRole('button', { name: /merken/ }).tap()
+    await page.getByRole('button', { name: '+ Sitzhöhe' }).tap()
+    await page.getByLabel('Wert der Einstellung 1').fill('4')
+    await page.getByRole('button', { name: 'Speichern' }).tap()
+    const settings = page.getByRole('region', { name: 'Einstellungen' })
+    await expect(settings).toContainText('Sitzhöhe')
+    await expect(page.getByRole('status').first()).toHaveText('Offline · Noch nicht übertragen')
+
+    // Übersteht einen Neustart und kommt danach an, ohne dass der alte Stand des Servers gewinnt.
+    await page.reload()
+    await expect(settings).toContainText('Sitzhöhe')
+    await page.context().unroute('**/api/**')
+    await page.evaluate(() => dispatchEvent(new Event('online')))
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await expect(settings).toContainText('Sitzhöhe')
+    const { exercises } = await (await page.request.get('/api/training')).json()
+    expect(exercises.find((e: { name: string }) => e.name === 'Beinpresse').settings).toEqual([{ name: 'Sitzhöhe', value: '4' }])
     await page.context().close()
   })
 

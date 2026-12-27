@@ -84,6 +84,21 @@ func (t trainer) progress(w http.ResponseWriter, r *http.Request, l login) {
 	})
 }
 
+// summary fasst ein Training zusammen. Ohne Arbeitssatz gibt es nichts zu zeigen.
+func (t trainer) summary(w http.ResponseWriter, r *http.Request, l login) {
+	sets, err := t.db.WorkingSets(r.Context(), l.user.ID, "")
+	if err != nil {
+		t.fail(w, r, err)
+		return
+	}
+	out, ok := training.Summarize(sets, r.PathValue("id"))
+	if !ok {
+		t.fail(w, r, store.ErrNotFound)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // exerciseProgress liefert den ganzen Verlauf einer Übung, ältestes Training zuerst.
 func (t trainer) exerciseProgress(w http.ResponseWriter, r *http.Request, l login) {
 	exercises, err := t.db.Exercises(r.Context(), l.user.ID)

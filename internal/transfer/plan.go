@@ -236,7 +236,11 @@ func (b *builder) matchExercises(mapping map[string]string) {
 		} else if known, ok := b.exercises[fold(e.Name)]; ok {
 			b.use[fold(e.Name)] = known
 		} else {
-			create(store.Exercise{ID: e.ID, Name: e.Name, Kind: training.Kind(e.Kind), StepG: int(e.StepKg), Muscles: append([]string{}, e.Muscles...), Archived: e.Archived})
+			settings := []store.Setting{}
+			for _, x := range e.Settings {
+				settings = append(settings, store.Setting(x))
+			}
+			create(store.Exercise{ID: e.ID, Name: e.Name, Kind: training.Kind(e.Kind), StepG: int(e.StepKg), Muscles: append([]string{}, e.Muscles...), Archived: e.Archived, Settings: settings})
 			b.preview.Exercises = append(b.preview.Exercises, e.Name)
 		}
 	}
@@ -317,7 +321,7 @@ func (b *builder) matchExercises(mapping map[string]string) {
 
 // invent legt eine unbekannte Übung an. Kennt die Startvorlage den Namen, kommen die Muskelgruppen von dort.
 func (b *builder) invent(u *Unknown) store.Exercise {
-	e := store.Exercise{ID: b.derive("exercise", fold(u.Name)), Name: u.Name, Kind: u.Kind, StepG: training.TemplateStepG, Muscles: []string{}}
+	e := store.Exercise{ID: b.derive("exercise", fold(u.Name)), Name: u.Name, Kind: u.Kind, StepG: training.TemplateStepG, Muscles: []string{}, Settings: []store.Setting{}}
 	templates := slices.Clone(training.TemplateExtra)
 	for _, d := range training.Template.Days {
 		templates = append(templates, d.Exercises...)

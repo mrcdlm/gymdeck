@@ -46,6 +46,15 @@ export interface Progress {
   workouts: { id: string; date: string; day: string; volumeG: number }[]
 }
 
+/** Abschluss eines Trainings, verglichen nur mit früheren. */
+export interface Summary {
+  sets: number
+  volumeG: number
+  /** Letztes Training derselben Einheit. */
+  previous: { date: string; sets: number; volumeG: number; changeG: number } | null
+  records: { exerciseId: string; kind: Kind; measure: Measure; score: number; before: number; weightG: number; value: number }[]
+}
+
 export const measures: Record<Measure, string> = {
   oneRepMax: 'Geschätztes Maximum für eine Wiederholung',
   extra: 'Größtes Zusatzgewicht',
@@ -64,10 +73,16 @@ export const scoreText = (measure: Measure, score: number) => scoreParts(measure
 export const percentText = (pct: number) => (pct === 0 ? '±0 %' : `${pct > 0 ? '+' : '−'}${Math.abs(pct)} %`)
 
 /** Bester Satz, z. B. „90 kg × 10“. */
-export const pointText = (p: Point, kind: Kind) => (kind === 'weight' ? `${kg(p.weightG)} kg × ${p.value}` : kind === 'bodyweight' && !p.weightG ? `${p.value} Wdh` : setText(p, kind))
+export const pointText = (p: Pick<Point, 'weightG' | 'value'>, kind: Kind) => (kind === 'weight' ? `${kg(p.weightG)} kg × ${p.value}` : kind === 'bodyweight' && !p.weightG ? `${p.value} Wdh` : setText(p, kind))
 
 /** Volumen als „6.500 kg“. */
 export const volumeText = (grams: number) => `${Math.round(grams / 1000).toLocaleString('de-DE')} kg`
+
+/** Veränderung des Volumens, z. B. „+320 kg“. */
+export function volumeChange(grams: number): string {
+  const text = volumeText(Math.abs(grams))
+  return text === '0 kg' ? '±0 kg' : `${grams > 0 ? '+' : '−'}${text}`
+}
 
 export const setsText = (n: number) => (n === 1 ? '1 Satz' : `${n} Sätze`)
 

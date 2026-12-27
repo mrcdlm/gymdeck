@@ -10,7 +10,19 @@ export interface Exercise {
   stepG: number
   muscles: string[]
   archived: boolean
+  /** Fehlt bei Daten, die noch von einer älteren Version auf dem Gerät liegen. */
+  settings?: Setting[]
+  /** Nur auf dem Gerät: Zeitpunkt der Änderung an den Einstellungen, solange sie nicht übertragen ist. */
+  unsent?: number
 }
+
+/** Frei benannte Einstellung, z. B. „Sitzhöhe“ mit „4“. Der Wert darf leer sein. */
+export interface Setting {
+  name: string
+  value: string
+}
+
+export const MAX_SETTINGS = 12
 
 export interface Plan {
   exerciseId: string
@@ -77,6 +89,8 @@ export interface Goal {
   values: number[]
   new: boolean
   raised: boolean
+  /** Seit einigen Trainings kein Fortschritt, deshalb mit weniger Gewicht neu aufbauen. */
+  lowered?: boolean
 }
 
 export interface Last {
@@ -205,6 +219,30 @@ export function reconcile(local: Entry[], server: Workout[]): Entry[] {
   const openIds = new Set(open.map((e) => e.workout.id))
   const fresh = server.filter((w) => !openIds.has(w.id)).map((workout): Entry => ({ workout, open: {}, goals: byId.get(workout.id)?.goals ?? {} }))
   return [...open, ...fresh].sort((a, b) => newestFirst(a.workout, b.workout))
+}
+
+/** Noch nicht übertragene Einstellungen gehen vor, sonst verschwänden sie beim Abgleich. */
+export function keepUnsent(local: Exercise[], server: Exercise[]): Exercise[] {
+  const mine = new Map(local.filter((e) => e.unsent).map((e) => [e.id, e]))
+  return server.map((e) => {
+    const { settings, unsent } = mine.get(e.id) ?? {}
+    return unsent ? { ...e, settings, unsent } : e
+  })
+}
+
+/** Räumt Eingaben auf: ohne Leerzeichen am Rand und ohne leere Zeilen. Fehlt irgendwo der Name, kommt null. */
+export function cleanSettings(list: Setting[]): Setting[] | null {
+  const out = list.map((s) => ({ name: s.name.trim(), value: s.value.trim() })).filter((s) => s.name || s.value)
+  return out.every((s) => s.name) ? out : null
+}
+
+/** Vorschläge für den Namen: was schon bei anderen Übungen steht, dann Übliches. Was es hier schon gibt, fehlt. */
+export function settingNames(exercises: Exercise[], list: Setting[]): string[] {
+  const count = new Map<string, number>()
+  for (const { name } of exercises.flatMap((e) => e.settings ?? [])) count.set(name, (count.get(name) ?? 0) + 1)
+  const own = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!)
+  const used = new Set(list.map((s) => s.name.trim()))
+  return [...new Set([...own, 'Sitzhöhe', 'Rückenlehne', 'Griff', 'Fußposition'])].filter((n) => !used.has(n)).slice(0, 4)
 }
 
 /** Supersätze neu nummerieren: Eine Gruppe sind nur direkt aufeinanderfolgende Übungen, mindestens zwei. */

@@ -36,7 +36,15 @@ type Exercise struct {
 	Muscles  []string `json:"muscles"`
 	Archived bool     `json:"archived,omitempty"`
 
+	Settings []Setting `json:"settings,omitempty"`
+
 	line int
+}
+
+// Setting ist eine frei benannte Einstellung der Übung, z. B. die Sitzhöhe.
+type Setting struct {
+	Name  string `json:"name"`
+	Value string `json:"value,omitempty"`
 }
 
 type Program struct {

@@ -58,6 +58,11 @@ test('Training: Vorlage, Eintragen, Korrigieren, Abschließen, neues Ziel', asyn
   await expect(page.getByRole('region', { name: 'Übungen' })).toContainText('80 × 12, 80 × 11, 80 × 9')
   await page.getByLabel('Notiz').fill('erfunden')
   await page.getByRole('button', { name: 'Training abschließen' }).tap()
+  const summary = page.getByRole('region', { name: 'Geschafft!' })
+  await expect(summary).toContainText('3 Sätze')
+  await expect(summary).toContainText('2.560 kg Volumen')
+  await expect(summary).not.toContainText('Bestwert')
+  await page.getByRole('button', { name: 'Fertig' }).tap()
 
   await expect(page.getByRole('button', { name: 'Plan B starten' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Bisherige Trainings' })).toContainText('3 Sätze')
@@ -104,6 +109,7 @@ test('Supersatz wechselt ohne Pause, „nur heute“ ändert den Plan nicht', as
   await page.getByRole('button', { name: 'Übung weglassen' }).tap()
   await expect(page.getByRole('region', { name: 'Übungen' }).getByRole('listitem')).toHaveCount(6)
   await page.getByRole('button', { name: 'Training abschließen' }).tap()
+  await expect(page.getByRole('region', { name: 'Geschafft!' })).toContainText('675 kg Volumen')
 
   await page.goto('/plaene')
   await page.getByRole('button', { name: 'Ganzkörper öffnen' }).tap()
@@ -253,5 +259,100 @@ test('altes Training nachladen und korrigieren', async ({ browser, page: admin }
     .toBe(52_500)
   await expect(rows).toHaveCount(22)
   await expect(rows.last()).toContainText('Tag 1')
+  await page.context().close()
+})
+
+test('Einstellungen, Stillstand und Abschluss mit Bestwerten', async ({ browser, page: admin }, info) => {
+  const page = await newUser(browser, admin, info, 'Bestwert')
+  const errors: string[] = []
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  page.on('pageerror', (e) => errors.push(e.message))
+  // Bilder zum Ansehen: BILDER=1 npx playwright test training
+  const shot = async (name: string) => {
+    await page.setViewportSize({ width: 393, height: 852 })
+    if (!process.env.BILDER) return
+    await page.waitForTimeout(400)
+    await page.screenshot({ path: `test-results/${info.project.name}-${name}.png`, fullPage: true })
+    errors.length = 0 // Bilder lösen in WebKit eine CSP-Meldung von Playwright aus
+  }
+
+  // Viermal dasselbe an der Beinpresse, an der Brustpresse geht es voran.
+  await page.request.post('/api/programs/template')
+  const { programs } = await (await page.request.get('/api/training')).json()
+  const day = programs[0].days[0]
+  for (let i = 0; i < 4; i++) {
+    const exercises = [0, 1].map((n) => {
+      const { id: _, ...plan } = day.exercises[n]
+      const done = [10, 9, 8].map((value) => ({ id: crypto.randomUUID(), weightG: n ? 40_000 : 80_000, value: value + n * i, warmup: false, deleted: false, changedAt: 1 }))
+      return { id: crypto.randomUUID(), ...plan, removed: false, changedAt: 1, done }
+    })
+    const data = { dayId: day.id, dayName: day.name, date: `2026-01-${10 + 2 * i}`, startedAt: null, endedAt: null, note: '', deleted: false, changedAt: 1, exercises }
+    expect((await page.request.put(`/api/workouts/${crypto.randomUUID()}`, { data })).status()).toBe(204)
+  }
+
+  // In den Plänen angelegt, beim Training sichtbar.
+  await page.goto('/plaene')
+  const list = page.getByRole('region', { name: 'Übungen' })
+  await list.getByRole('button', { name: 'Beinpresse ändern', exact: true }).tap()
+  await list.getByRole('button', { name: '+ Eigene' }).tap()
+  await list.getByLabel('Wert der Einstellung 1').fill('3')
+  await list.getByRole('button', { name: 'Speichern' }).tap()
+  await expect(list.getByRole('alert')).toHaveText('Gib jeder Einstellung einen Namen.')
+  await list.getByLabel('Name der Einstellung 1').fill('Schlitten')
+  await expectFits(page)
+  await shot('Einstellungen-Plan')
+  await list.getByRole('button', { name: 'Speichern' }).tap()
+  await expect(list.getByRole('button', { name: 'Speichern' })).toHaveCount(0)
+
+  await page.goto('/training')
+  await page.getByRole('button', { name: 'Plan A', exact: true }).tap()
+  await expect(page.getByText('Ziel heute: 70 kg · 3 × 8–12')).toBeVisible()
+  await expect(page.getByText('Gewicht gesenkt')).toBeVisible()
+  await expect(page.getByText('Drei Trainings ohne Fortschritt')).toBeVisible()
+  const settings = page.getByRole('region', { name: 'Einstellungen' })
+  await expect(settings).toHaveText(/Schlitten\s*3/)
+  await settings.getByRole('button', { name: 'Einstellungen ändern' }).tap()
+  await settings.getByRole('button', { name: '+ Rückenlehne' }).tap()
+  await expect(settings.getByLabel('Wert der Einstellung 2')).toBeFocused()
+  await settings.getByLabel('Wert der Einstellung 2').fill('flach')
+  await expectFits(page)
+  await shot('Einstellungen-Aendern')
+  await settings.getByRole('button', { name: 'Speichern' }).tap()
+  await expect(settings).toHaveText(/Schlitten\s*3\s*Rückenlehne\s*flach/)
+  await expectFits(page)
+  await shot('Einstellungen')
+  for (let n = 0; n < 3; n++) await page.locator('.active .check').tap()
+
+  // Andere Übung: eigene Einstellungen, die selbst gewählten Namen werden vorgeschlagen.
+  await page.getByRole('button', { name: 'Weiter: Brustpresse' }).tap()
+  await expect(page.getByText('Gewicht gesenkt')).toHaveCount(0)
+  await settings.getByRole('button', { name: /merken/ }).tap()
+  await expect(settings.getByRole('button', { name: '+ Schlitten' })).toBeVisible()
+  await settings.getByRole('button', { name: 'Abbrechen' }).tap()
+  await set(page, '45', '12')
+  await page.getByRole('button', { name: 'Übungen' }).tap()
+  await page.getByRole('button', { name: 'Training abschließen' }).tap()
+
+  // Beinpresse mit weniger Gewicht ist kein Bestwert, die Brustpresse schon.
+  const summary = page.getByRole('region', { name: 'Geschafft!' })
+  await expect(summary).toContainText('4 Sätze')
+  await expect(summary).toContainText('2.220 kg Volumen')
+  await expect(summary.getByRole('listitem').first()).toHaveText(/Letztes Mal.*6 Sätze · 3\.600 kg\s*−1\.380 kg/)
+  await expect(summary).toContainText('Neuer Bestwert')
+  await expect(summary.getByRole('list', { name: 'Neue Bestwerte' }).getByRole('listitem')).toHaveText(/Brustpresse\s*45 kg × 12\s*63 kg\s*vorher 57,3 kg/)
+  await expectFits(page)
+  await shot('Abschluss')
+
+  // Eine Korrektur rechnet neu, auch später noch.
+  await page.getByRole('button', { name: 'Fertig' }).tap()
+  await page.getByRole('region', { name: 'Bisherige Trainings' }).getByRole('button').first().tap()
+  await page.getByRole('button', { name: /^Brustpresse/ }).tap()
+  await page.getByLabel('kg Satz 1').fill('30')
+  await page.getByLabel('kg Satz 1').blur()
+  await page.getByRole('button', { name: 'Übungen' }).tap()
+  const later = page.getByRole('region', { name: 'Auswertung' })
+  await expect(later).toContainText('2.040 kg Volumen')
+  await expect(later).not.toContainText('Bestwert')
+  expect(errors).toEqual([])
   await page.context().close()
 })

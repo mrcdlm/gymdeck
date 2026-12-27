@@ -62,7 +62,7 @@
       if (!response.ok) throw new ApiError(response.status, 'Der Export hat nicht geklappt')
       const name = fileName(response.headers.get('Content-Disposition'), path)
       const made = new File([await response.blob()], name, { type: path.endsWith('.csv') ? 'text/csv' : 'application/json' })
-      if (gym.waiting) notice = 'Achtung: Ein Training auf diesem Gerät ist noch nicht übertragen und fehlt in der Datei.'
+      if (gym.waiting) notice = 'Achtung: Auf diesem Gerät ist noch nicht alles übertragen. Das fehlt in der Datei.'
       // Nur Geräte mit Touch: Am Rechner ist ein normaler Download üblich.
       if (matchMedia('(pointer: coarse)').matches && canShare(made)) ready = made
       else save(made)

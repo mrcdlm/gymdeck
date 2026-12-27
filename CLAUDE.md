@@ -11,7 +11,8 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (28.12.2026)
-**v0.7.0** (Ausdauer aus Apple Health, mit Migration) ist die neueste Version. Auf docker02 lief zuletzt v0.5.0.
+**v0.7.0** (Ausdauer aus Apple Health, mit Migration) ist die neueste veröffentlichte Version. Auf docker02 lief zuletzt v0.5.0.
+**0.8.0** ist gebaut und getestet, aber noch nicht veröffentlicht: Einstellungen je Übung (mit Migration), Neuaufbau bei Stillstand, Abschluss mit Bestwerten.
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -83,7 +84,9 @@ Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Ar
 - Reihenfolge je Programm: im Wechsel (nächste Einheit nach der zuletzt trainierten), feste Wochentage oder frei.
   Man darf immer eine andere Einheit wählen.
 - Je Übung in einer Einheit: Zahl der Sätze, Wiederholungsbereich, Pause (Standard 2 min), Supersatz-Gruppe, Notiz.
-- Je Übung allgemein: Satzart (Gewicht × Wdh, Körpergewicht mit optionalem Zusatzgewicht, Zeit), Gewichtsstufe, Muskelgruppen.
+- Je Übung allgemein: Satzart (Gewicht × Wdh, Körpergewicht mit optionalem Zusatzgewicht, Zeit), Gewichtsstufe, Muskelgruppen
+  und **Einstellungen**: bis zu 12 Paare aus frei gewähltem Namen und Wert („Sitzhöhe 4“). Es gibt bewusst keine festen Felder, damit sie
+  für jedes Gerät und jedes Studio passen. Sie gehören zur Übung und gelten in jedem Plan. Beim Training stehen sie groß über den Sätzen.
 - Bearbeiten am iPhone: hinzufügen, sortieren, kopieren, tauschen, entfernen. Im laufenden Training zusätzlich „nur heute“.
 - **Im Code gibt es kein „A“ oder „B“.** Der Plan unten ist nur die Startvorlage für neue Benutzer.
 - Änderungen gelten ab dann. Absolvierte Trainings speichern die damaligen Vorgaben selbst und ändern sich nie.
@@ -129,8 +132,14 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
   2. Sonst gleiches Gewicht, Ziel pro Satz „letztes Mal + 1“, höchstens die Obergrenze.
   3. Weniger Sätze als geplant gelten als nicht geschafft. Bei gemischten Gewichten zählt das niedrigste.
   4. Ohne Historie: nur der Bereich, markiert als „neu“.
+  5. **Stillstand:** Waren die letzten drei Trainings mit demselben Gewicht nicht besser als das beste davor (Summe der geplanten Sätze),
+     sinkt das Gewicht um etwa 10 %, in ganzen Stufen und mindestens um eine, Ziel ist wieder der ganze Bereich. Regel 1 geht vor.
+     Nicht gesenkt wird, wenn das letzte Training besser war als das vorletzte, ohne Gewicht oder Gewichtsstufe und wenn eine Stufe mehr
+     als ein Viertel wäre. Beim Körpergewicht darf das Zusatzgewicht ganz wegfallen.
   Ein laufendes Training zählt erst nach dem Abschließen, spätestens 12 Stunden nach Beginn. So bleiben die Ziele stehen.
   Ziele sind Vorschläge und überschreibbar. Übungen auf Zeit steigern um 5 s statt um 1 Wdh.
+- **Abschluss:** `GET /api/workouts/{id}/summary` liefert Sätze, Volumen, den Vergleich mit dem letzten Training derselben Einheit und neue
+  Bestwerte (Messwert wie beim 1RM). Verglichen wird nur mit früheren Trainings. Die erste Ausführung einer Übung ist kein Bestwert.
 - **Gewichtstrend:** Hauptwert ist der Durchschnitt der Woche (Mo–So). Trendlinie: lineare Regression über die
   Wochenmittel der letzten 12 Wochen, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
 - **Schnittstelle:** `GET /api/progress` (Heatmap, Volumen, Stand je Übung), `GET /api/progress/exercises/{id}` (ganzer Verlauf),
@@ -143,6 +152,7 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 - Startvorlage, 2× Plan A und 2× Plan B → 66 Sätze; Oberschenkel vorne 16, Brust, Rücken und Gesäß je 12,
   Waden und Unterarme 0.
 - Beinpresse 80 kg, zuletzt 12/11/9, Stufe 5 kg → Ziel 80 kg 12/12/10. Nach 12/12/12 → 85 kg, 8–12.
+- Beinpresse 80 kg, viermal 10/9/8, Stufe 5 kg → Ziel 70 kg, 8–12.
 
 ## Datenmodell (Grundregeln)
 - Jede Zeile mit Nutzerdaten hat `user_id`, jede Abfrage filtert danach. Fremde IDs ergeben 404, nicht 403.
@@ -157,12 +167,12 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 - **Neue Migrationen nur in Minor-Versionen** (0.2.0), nie in Patches (0.1.1). Sonst ist der automatische Rückweg nicht sicher.
 
 ## Offline
-- Offline geht: Training starten, Sätze eintragen, korrigieren, abschließen. Ziele und „Letztes Mal“ für alle Einheiten
+- Offline geht: Training starten, Sätze eintragen, korrigieren, abschließen, Einstellungen einer Übung ändern. Ziele und „Letztes Mal“ für alle Einheiten
   des aktiven Programms liegen auf dem Gerät.
-- Verläufe, Kalender, Plan-Bearbeitung, Ausdauer und Körpergewicht brauchen eine Verbindung.
+- Abschluss mit Bestwerten, Verläufe, Kalender, Plan-Bearbeitung, Ausdauer und Körpergewicht brauchen eine Verbindung.
 - Jeder Satz wird sofort lokal gespeichert, dann übertragen. Offenes ist sichtbar markiert.
 - iOS kennt keinen Background Sync: übertragen wird beim Öffnen, beim Zurückkehren und bei „online“.
-- Bei Konflikten gewinnt pro Satz die letzte Änderung.
+- Bei Konflikten gewinnt pro Satz die letzte Änderung, bei Einstellungen die zuletzt übertragene.
 - Abgelaufene Sitzung: Nichts Lokales löschen, nach dem Login weiter übertragen.
 - Bewusstes Abmelden löscht die Trainingsdaten vom Gerät, außer etwas ist noch nicht übertragen.
 - Berechnungen bleiben im Backend. Das Gerät zeigt mitgelieferte Ziele an und rechnet nicht selbst.

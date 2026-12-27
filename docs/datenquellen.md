@@ -150,6 +150,7 @@ Der Export enthält zusätzlich Übungen (`exercises`) und Programme (`programs`
 damals (`target`). Am einfachsten sieht man das vollständige Format an einem eigenen Export.
 
 - Zeiten: `start` als Zeitpunkt oder nur `"18:30"`, das Ende als `end` oder `duration_min`. Übungen auf Zeit haben `seconds` statt `reps`.
+- Einstellungen einer Übung stehen unter `exercises` als `"settings": [{ "name": "Sitzhöhe", "value": "4" }]`. Namen sind frei, `value` darf fehlen. In CSV gibt es sie nicht.
 - Fehlt `target`, kommt die Vorgabe aus der gleichnamigen Einheit des aktiven Programms, sonst aus den Sätzen selbst.
 - Tippfehler in Feldnamen, IDs doppelt, Datum in der Zukunft usw. sind Fehler. Mit einem Fehler wird nichts übernommen.
 - `cardio`: `type` ist `run`, `treadmill`, `bike`, `swim` oder `other`. Dauer oder Strecke ist Pflicht, `start`, `avg_hr`, `max_hr` und `note` nicht.

@@ -22,7 +22,11 @@ func Export(s store.State, now time.Time) File {
 	kinds := map[string]training.Kind{}
 	for _, e := range s.Exercises {
 		names[e.ID], kinds[e.ID] = e.Name, e.Kind
-		f.Exercises = append(f.Exercises, Exercise{ID: e.ID, Name: e.Name, Kind: string(e.Kind), StepKg: Kg(e.StepG), Muscles: e.Muscles, Archived: e.Archived})
+		out := Exercise{ID: e.ID, Name: e.Name, Kind: string(e.Kind), StepKg: Kg(e.StepG), Muscles: e.Muscles, Archived: e.Archived}
+		for _, x := range e.Settings {
+			out.Settings = append(out.Settings, Setting(x))
+		}
+		f.Exercises = append(f.Exercises, out)
 	}
 	for _, p := range s.Programs {
 		out := Program{ID: p.ID, Name: p.Name, Schedule: string(p.Schedule), Active: p.Active, Created: &p.CreatedAt, Days: []Day{}}

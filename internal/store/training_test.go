@@ -39,7 +39,7 @@ func gym(t *testing.T) *Store {
 }
 
 func press() Exercise {
-	return Exercise{ID: uid(1), Name: "Beinpresse", Kind: training.KindWeight, StepG: 5000, Muscles: []string{"Gesäß", "Oberschenkel vorne"}}
+	return Exercise{ID: uid(1), Name: "Beinpresse", Kind: training.KindWeight, StepG: 5000, Muscles: []string{"Gesäß", "Oberschenkel vorne"}, Settings: []Setting{}}
 }
 
 func plan() Program {
@@ -237,11 +237,11 @@ func TestDeletedWorkoutStaysDeleted(t *testing.T) {
 	if got := workouts(t, s, erika); len(got) != 0 {
 		t.Errorf("wieder da: %+v", got)
 	}
-	last, err := s.LastSets(ctx, erika, uid(1), noon)
+	last, err := s.LastSets(ctx, erika, uid(1), noon, 5)
 	ok(t, err)
 	day, _, err := s.LastDay(ctx, erika, uid(10))
 	ok(t, err)
-	if len(last.Sets) != 0 || day != "" {
+	if len(last) != 0 || day != "" {
 		t.Errorf("gelöschtes Training zählt mit: %+v %q", last, day)
 	}
 }
@@ -275,8 +275,12 @@ func TestLastSets(t *testing.T) {
 	now := noon.AddDate(0, 0, 10)
 	last := func(date string, values ...int) {
 		t.Helper()
-		got, err := s.LastSets(ctx, erika, uid(1), now)
+		list, err := s.LastSets(ctx, erika, uid(1), now, 1)
 		ok(t, err)
+		var got Last
+		if len(list) > 0 {
+			got = list[0]
+		}
 		w := Last{Date: date}
 		for _, v := range values {
 			w.Sets = append(w.Sets, training.Set{WeightG: 80000, Value: v})
@@ -324,6 +328,12 @@ func TestLastSets(t *testing.T) {
 	w.EndedAt = &end
 	ok(t, s.SaveWorkout(ctx, erika, w, noon))
 	last("2030-01-17", 9)
+
+	all, err := s.LastSets(ctx, erika, uid(1), now, 3)
+	ok(t, err)
+	if len(all) != 3 || all[0].Date != "2030-01-17" || all[1].Date != "2030-01-09" || all[2].Date != "2030-01-07" || len(all[2].Sets) != 1 {
+		t.Errorf("neueste zuerst: %+v", all)
+	}
 }
 
 func TestExerciseRules(t *testing.T) {

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { message } from './api'
   import { kg, parseKg } from './format'
-  import { gym, manage } from './gym.svelte'
-  import { type Exercise, newId } from './workout'
+  import { gym, manage, saveExercise } from './gym.svelte'
+  import SettingFields from './SettingFields.svelte'
+  import { cleanSettings, type Exercise, newId, type Setting } from './workout'
 
   const kinds = { weight: 'Gewicht × Wiederholungen', bodyweight: 'Körpergewicht', time: 'Zeit' }
   let form = $state<Exercise | null>(null)
   let step = $state('')
+  let settings = $state<Setting[]>([])
   let error = $state('')
   let busy = $state(false)
 
@@ -20,6 +22,7 @@
     }
     form = $state.snapshot(e)
     step = kg(e.stepG)
+    settings = $state.snapshot(e.settings ?? [])
     error = ''
   }
   const create = () => edit({ id: newId(), name: '', kind: 'weight', stepG: 5000, muscles: [], archived: false })
@@ -45,8 +48,13 @@
       error = 'Die Gewichtsstufe muss zwischen 0 und 100 kg liegen.'
       return
     }
-    const { id, ...body } = { ...$state.snapshot(form), stepG }
-    void run(() => manage('PUT', `/exercises/${id}`, body))
+    const clean = cleanSettings(settings)
+    if (!clean) {
+      error = 'Gib jeder Einstellung einen Namen.'
+      return
+    }
+    const body = { ...$state.snapshot(form), stepG, settings: clean }
+    void run(() => saveExercise(body))
   }
 
   const toggleMuscle = (name: string, on: boolean) => {
@@ -74,13 +82,18 @@
         <label class="check"><input type="checkbox" checked={f.muscles.includes(m)} onchange={(e) => toggleMuscle(m, e.currentTarget.checked)} />{m}</label>
       {/each}
     </fieldset>
+    <fieldset class="settings">
+      <legend>Einstellungen, z. B. Sitzhöhe oder Griff</legend>
+      <SettingFields bind:list={settings} />
+      <small>Beim Training stehen sie groß über den Sätzen, in jedem Plan.</small>
+    </fieldset>
     <p class="error" role="alert">{error}</p>
     <div class="buttons">
       <button class="primary" disabled={busy}>Speichern</button>
       {#if isNew}
         <button type="button" onclick={() => (form = null)}>Abbrechen</button>
       {:else if f.archived}
-        <button type="button" disabled={busy} onclick={() => run(() => manage('PUT', `/exercises/${f.id}`, { ...body(f), archived: false }))}>Wieder verwenden</button>
+        <button type="button" disabled={busy} onclick={() => run(() => saveExercise({ ...$state.snapshot(f), archived: false }))}>Wieder verwenden</button>
       {:else}
         <button type="button" disabled={busy} onclick={() => run(() => manage('DELETE', `/exercises/${f.id}`))}>Löschen</button>
       {/if}
@@ -111,13 +124,6 @@
   {/if}
 </section>
 
-<script lang="ts" module>
-  /** Alles außer der ID, die steht in der Adresse. */
-  function body({ id: _, ...rest }: Exercise) {
-    return rest
-  }
-</script>
-
 <style>
   form {
     flex-basis: 100%;
@@ -129,6 +135,13 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .settings legend {
+    margin-bottom: 8px;
   }
   legend {
     padding: 0;

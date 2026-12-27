@@ -55,7 +55,7 @@ export async function expectFits(page: Page) {
         const { right } = card.getBoundingClientRect()
         if (card.checkVisibility() && right > inner + 0.5) problems.push(`Karte ${card.className} ragt bis ${right} statt ${inner} px`)
       }
-      for (const text of document.querySelectorAll('.rows > li > span:not(.value), .rows .tap > span:first-of-type')) {
+      for (const text of document.querySelectorAll('.rows > li > span:not(.value, .count), .rows .tap > span:first-of-type')) {
         const { width } = text.getBoundingClientRect()
         if (text.checkVisibility() && text.textContent!.trim().length > 3 && width < 90) problems.push(`Text „${text.textContent!.trim().slice(0, 20)}“ hat nur ${width} px`)
       }

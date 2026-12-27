@@ -10,6 +10,7 @@ import (
 type Done struct {
 	WorkoutID  string
 	Date       string
+	DayID      string // leer = frei oder die Einheit gibt es nicht mehr
 	Day        string // Name der Einheit
 	ExerciseID string
 	Kind       Kind

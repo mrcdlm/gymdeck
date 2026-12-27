@@ -29,6 +29,7 @@ const recentWorkouts = 20
 func (t trainer) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/training", t.user(t.overview))
 	mux.HandleFunc("PUT /api/exercises/{id}", t.user(t.saveExercise))
+	mux.HandleFunc("PUT /api/exercises/{id}/settings", t.user(t.saveSettings))
 	mux.HandleFunc("DELETE /api/exercises/{id}", t.user(t.deleteExercise))
 	mux.HandleFunc("POST /api/programs/template", t.user(t.addTemplate))
 	mux.HandleFunc("PUT /api/programs/{id}", t.user(t.saveProgram))
@@ -36,6 +37,7 @@ func (t trainer) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/programs/{id}/activate", t.user(t.activateProgram))
 	mux.HandleFunc("GET /api/workouts", t.user(t.workouts))
 	mux.HandleFunc("PUT /api/workouts/{id}", t.user(t.saveWorkout))
+	mux.HandleFunc("GET /api/workouts/{id}/summary", t.user(t.summary))
 }
 
 type goalJSON struct {
@@ -43,6 +45,7 @@ type goalJSON struct {
 	Values  []int `json:"values"` // leer = ganzer Bereich
 	New     bool  `json:"new"`
 	Raised  bool  `json:"raised"`
+	Lowered bool  `json:"lowered"` // Stillstand, neu aufbauen
 }
 
 type lastJSON struct {
@@ -66,29 +69,31 @@ func (t trainer) overview(w http.ResponseWriter, r *http.Request, l login) {
 		return
 	}
 	last, goals, next := map[string]lastJSON{}, map[string]goalJSON{}, ""
-	history := map[string][]training.Set{}
+	history := map[string][][]training.Set{}
 	byID := map[string]store.Exercise{}
 	for _, e := range exercises {
 		byID[e.ID] = e
-		found, err := t.db.LastSets(ctx, user, e.ID, t.now())
+		found, err := t.db.LastSets(ctx, user, e.ID, t.now(), training.HistoryLen)
 		if err != nil {
 			t.fail(w, r, err)
 			return
 		}
-		if len(found.Sets) == 0 {
+		if len(found) == 0 {
 			continue
 		}
-		history[e.ID] = found.Sets
-		out := lastJSON{Date: found.Date}
-		for _, s := range found.Sets {
+		for _, f := range found {
+			history[e.ID] = append(history[e.ID], f.Sets)
+		}
+		out := lastJSON{Date: found[0].Date}
+		for _, s := range found[0].Sets {
 			out.Sets = append(out.Sets, lastSetJSON{s.WeightG, s.Value})
 		}
 		last[e.ID] = out
 	}
 	goal := func(p store.Plan) goalJSON {
 		x := byID[p.ExerciseID]
-		g := training.Next(x.Kind, x.StepG, training.Target{Sets: p.Sets, Min: p.Min, Max: p.Max}, history[p.ExerciseID])
-		return goalJSON{g.WeightG, append([]int{}, g.Values...), g.New, g.Raised}
+		g := training.Next(x.Kind, x.StepG, training.Target{Sets: p.Sets, Min: p.Min, Max: p.Max}, history[p.ExerciseID]...)
+		return goalJSON{g.WeightG, append([]int{}, g.Values...), g.New, g.Raised, g.Lowered}
 	}
 	// Auch ein laufendes Training bekommt Ziele. So kann man es auf einem anderen Gerät fortsetzen.
 	for _, x := range workouts {
@@ -153,10 +158,27 @@ func (t trainer) saveExercise(w http.ResponseWriter, r *http.Request, l login) {
 	for _, m := range e.Muscles {
 		c.that(slices.Contains(training.Muscles, m), "Unbekannte Muskelgruppe")
 	}
+	c.settings(e.Settings)
 	if c.failed(w) {
 		return
 	}
 	t.done(w, r, t.db.SaveExercise(r.Context(), l.user.ID, e, t.now()))
+}
+
+// saveSettings ist ein eigener Weg, damit das Gerät nur die Einstellungen schickt und sonst nichts überschreibt.
+func (t trainer) saveSettings(w http.ResponseWriter, r *http.Request, l login) {
+	var in struct {
+		Settings []store.Setting `json:"settings"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	c := &check{}
+	c.settings(in.Settings)
+	if c.failed(w) {
+		return
+	}
+	t.done(w, r, t.db.SaveSettings(r.Context(), l.user.ID, r.PathValue("id"), in.Settings))
 }
 
 func (t trainer) deleteExercise(w http.ResponseWriter, r *http.Request, l login) {
@@ -279,6 +301,17 @@ func (c *check) plan(p store.Plan) {
 	c.number("Pause", p.RestS, 0, 3600)
 	c.number("Supersatz", p.Superset, 0, 50)
 	c.text("Notiz", p.Note, 0, 500)
+}
+
+// settings entfernt auch Leerzeichen am Rand.
+func (c *check) settings(list []store.Setting) {
+	c.that(len(list) <= store.MaxSettings, "Höchstens "+strconv.Itoa(store.MaxSettings)+" Einstellungen je Übung")
+	for i := range list {
+		x := &list[i]
+		x.Name, x.Value = strings.TrimSpace(x.Name), strings.TrimSpace(x.Value)
+		c.text("Name der Einstellung", x.Name, 1, 40)
+		c.text("Wert der Einstellung", x.Value, 0, 40)
+	}
 }
 
 func (c *check) failed(w http.ResponseWriter) bool {

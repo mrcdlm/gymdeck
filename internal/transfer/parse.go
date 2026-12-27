@@ -16,6 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/mrcdlm/gymdeck/internal/store"
 	"github.com/mrcdlm/gymdeck/internal/training"
 )
 
@@ -452,6 +453,11 @@ func (p *Parsed) check(now time.Time) {
 			if !slices.Contains(training.Muscles, m) {
 				p.problem(e.line, "Unbekannte Muskelgruppe %q", cut(m))
 			}
+		}
+		number(e.line, "Zahl der Einstellungen", len(e.Settings), 0, store.MaxSettings)
+		for j := range e.Settings {
+			text(e.line, "Name der Einstellung", &e.Settings[j].Name, 1, 40)
+			text(e.line, "Wert der Einstellung", &e.Settings[j].Value, 0, 40)
 		}
 	}
 	for i := range p.Programs {
