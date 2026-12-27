@@ -148,7 +148,7 @@ func (s *Service) newUser(ctx context.Context, name, password string) (store.Use
 		return store.User{}, ErrNameRules
 	}
 	hash, err := s.hash(ctx, password)
-	return store.User{ID: newID(), Name: name, PasswordHash: hash, CreatedAt: s.now()}, err
+	return store.User{ID: NewID(), Name: name, PasswordHash: hash, CreatedAt: s.now()}, err
 }
 
 var nameRules = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{1,31}$`)
@@ -279,7 +279,7 @@ func (s *Service) openTOTP(userID string, sealed []byte) ([]byte, error) {
 // StartSession legt eine Sitzung an. Nur der Rückgabewert enthält das Token, gespeichert wird der Hash.
 // idToken stammt vom OIDC-Anbieter und ist sonst leer.
 func (s *Service) StartSession(ctx context.Context, userID, idToken string, c Client) (string, error) {
-	token, id, now := rand.Text(), newID(), s.now()
+	token, id, now := rand.Text(), NewID(), s.now()
 	var sealed []byte
 	if idToken != "" {
 		sealed = s.box.seal("id-token:"+id, []byte(idToken))
@@ -501,8 +501,8 @@ func cut(s string, n int) string {
 	return strings.ToValidUTF8(s, "")
 }
 
-// newID erzeugt eine zufällige UUID (Version 4).
-func newID() string {
+// NewID erzeugt eine zufällige UUID (Version 4).
+func NewID() string {
 	var b [16]byte
 	_, _ = rand.Read(b[:])
 	b[6], b[8] = b[6]&0x0f|0x40, b[8]&0x3f|0x80

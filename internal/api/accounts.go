@@ -393,6 +393,15 @@ func (a accounts) fail(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrSetupDone):
 		writeError(w, http.StatusConflict, "gymdeck ist schon eingerichtet")
 		return
+	case errors.Is(err, store.ErrExerciseName):
+		writeError(w, http.StatusConflict, "Eine Übung mit diesem Namen gibt es schon, vielleicht archiviert")
+		return
+	case errors.Is(err, store.ErrExerciseUsed):
+		writeError(w, http.StatusConflict, "Die Übung steht noch in einem Plan. Entferne sie zuerst dort")
+		return
+	case errors.Is(err, store.ErrKindFixed):
+		writeError(w, http.StatusConflict, "Die Satzart steht fest, sobald es Trainings mit der Übung gibt")
+		return
 	case errors.Is(err, store.ErrNotFound):
 		writeError(w, http.StatusNotFound, "Nicht gefunden")
 		return

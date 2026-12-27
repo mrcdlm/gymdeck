@@ -24,6 +24,7 @@ type Database interface {
 type Options struct {
 	Version        string
 	DB             Database
+	Store          *store.Store
 	Auth           *auth.Service
 	Frontend       fs.FS
 	TrustedProxies []netip.Prefix
@@ -39,6 +40,7 @@ func New(o Options) http.Handler {
 	acc := accounts{o.Auth, o.Log, o.TrustedProxies}
 	acc.routes(mux)
 	system{acc, o.DB, o.Version, time.Now()}.routes(mux)
+	trainer{acc, o.Store, time.Now}.routes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Nicht gefunden")
 	})

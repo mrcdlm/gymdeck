@@ -41,7 +41,7 @@ func newApp(t *testing.T) *app {
 	if a.auth, err = auth.New(t.Context(), db, auth.Options{SecretKey: bytes.Repeat([]byte{7}, 32)}); err != nil {
 		t.Fatal(err)
 	}
-	a.h = New(Options{Version: "1.2.3", DB: db, Auth: a.auth, Frontend: files, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
+	a.h = New(Options{Version: "1.2.3", DB: db, Store: db, Auth: a.auth, Frontend: files, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.1/32")}})
 	return a
 }
@@ -159,6 +159,8 @@ func TestEveryAccountEndpointNeedsLogin(t *testing.T) {
 		"POST /api/account/totp", "POST /api/account/totp/confirm", "POST /api/account/totp/disable", "POST /api/account/oidc", "POST /api/account/oidc/unlink",
 		"GET /api/users", "POST /api/users/x/delete", "POST /api/users/x/reset", "POST /api/users/x/admin", "POST /api/invites",
 		"GET /api/admin/system", "POST /api/admin/backup",
+		"GET /api/training", "PUT /api/exercises/x", "DELETE /api/exercises/x", "POST /api/programs/template", "PUT /api/programs/x",
+		"DELETE /api/programs/x", "POST /api/programs/x/activate", "GET /api/workouts", "PUT /api/workouts/x",
 	} {
 		method, path, _ := strings.Cut(e, " ")
 		(&device{app: a}).do(method, path, "{}", 401)
