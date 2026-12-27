@@ -170,6 +170,7 @@ func TestEveryAccountEndpointNeedsLogin(t *testing.T) {
 		"GET /api/admin/system", "POST /api/admin/backup",
 		"GET /api/training", "PUT /api/exercises/x", "DELETE /api/exercises/x", "POST /api/programs/template", "PUT /api/programs/x",
 		"DELETE /api/programs/x", "POST /api/programs/x/activate", "GET /api/workouts", "PUT /api/workouts/x",
+		"GET /api/cardio", "PUT /api/cardio/x", "DELETE /api/cardio/x", "GET /api/body-weight", "PUT /api/body-weight/x", "DELETE /api/body-weight/x",
 	} {
 		method, path, _ := strings.Cut(e, " ")
 		(&device{app: a}).do(method, path, "{}", 401)

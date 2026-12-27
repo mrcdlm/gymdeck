@@ -36,14 +36,14 @@ export const views: readonly View[] = [
     path: '/ausdauer',
     label: 'Ausdauer',
     title: 'Ausdauer',
-    text: 'Hier stehen bald deine Läufe, Fahrten und Schwimmeinheiten.',
+    text: '',
     icon: 'M3 12h4l3-7 4 14 3-7h4',
   },
   {
     path: '/koerper',
     label: 'Körper',
     title: 'Körper',
-    text: 'Hier siehst du bald dein Gewicht als Wochendurchschnitt.',
+    text: '',
     icon: 'M12 2.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM5 10h14M12 10v5M9 21l3-6 3 6',
   },
   {

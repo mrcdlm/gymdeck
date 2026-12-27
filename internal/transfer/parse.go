@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -54,9 +55,6 @@ func Parse(data []byte, now time.Time) *Parsed {
 	return p
 }
 
-// Bereiche, die erst mit eigenen Tabellen übernommen werden können.
-var later = map[string]string{"cardio": "Ausdauer", "body_weight": "Körpergewicht"}
-
 // json liest die Einträge einzeln. So hat jeder Fehler eine Zeile, und einer verdeckt nicht die anderen.
 func (p *Parsed) json(data []byte) {
 	line := func(offset int64) int { return 1 + bytes.Count(data[:min(int(offset), len(data))], []byte("\n")) }
@@ -98,6 +96,10 @@ func (p *Parsed) json(data []byte) {
 			err = list(p, dec, line, key, &p.Programs, func(e *Program, line int) { e.line = line })
 		case "workouts":
 			err = list(p, dec, line, key, &p.Workouts, func(e *Workout, line int) { e.line = line })
+		case "cardio":
+			err = list(p, dec, line, key, &p.Cardio, func(e *Cardio, line int) { e.line = line })
+		case "body_weight":
+			err = list(p, dec, line, key, &p.BodyWeight, func(e *Weight, line int) { e.line = line })
 		default:
 			var raw json.RawMessage
 			if err = dec.Decode(&raw); err != nil {
@@ -139,11 +141,7 @@ func (p *Parsed) skipped(key string, raw json.RawMessage) {
 	if json.Unmarshal(raw, &entries) == nil && len(entries) == 0 {
 		return
 	}
-	if name, ok := later[key]; ok {
-		p.Notes = append(p.Notes, fmt.Sprintf("%s (%d) kann gymdeck noch nicht übernehmen. Importiere die Datei später noch einmal, dabei entsteht nichts doppelt.", name, len(entries)))
-	} else {
-		p.Notes = append(p.Notes, fmt.Sprintf("Unbekannter Bereich %q wird nicht übernommen.", cut(key)))
-	}
+	p.Notes = append(p.Notes, fmt.Sprintf("Unbekannter Bereich %q wird nicht übernommen.", cut(key)))
 }
 
 // errReported: Das Problem steht schon in der Liste.
@@ -194,7 +192,24 @@ func explain(err error) string {
 	return "Der Eintrag hat die falsche Form"
 }
 
-var csvColumns = []string{"date", "program_day", "exercise", "set", "kg", "reps", "seconds", "warmup", "note"}
+// Spalten je Datenart. Woran man die Datei erkennt, steht in csvKind.
+var (
+	workoutColumns = []string{"date", "program_day", "exercise", "set", "kg", "reps", "seconds", "warmup", "note"}
+	cardioColumns  = []string{"date", "type", "duration_min", "distance_km", "avg_hr", "max_hr", "note"}
+	weightColumns  = []string{"date", "kg"}
+)
+
+func csvKind(has func(string) bool) (columns, required []string) {
+	switch {
+	case has("exercise"):
+		return workoutColumns, []string{"date"}
+	case has("type"):
+		return cardioColumns, []string{"date"}
+	case has("kg") && !has("reps") && !has("set"):
+		return weightColumns, []string{"date"}
+	}
+	return workoutColumns, []string{"date", "exercise"}
+}
 
 func (p *Parsed) csv(data []byte) {
 	head, _, _ := bytes.Cut(data, []byte("\n"))
@@ -217,20 +232,17 @@ func (p *Parsed) csv(data []byte) {
 		column[name] = i
 	}
 	has := func(name string) bool { _, ok := column[name]; return ok }
-	if !has("exercise") && has("date") && (has("kg") || has("duration_min")) {
-		p.problem(1, "Ausdauer und Körpergewicht kann gymdeck noch nicht übernehmen")
-		return
-	}
-	for _, name := range []string{"date", "exercise"} {
+	columns, required := csvKind(has)
+	for _, name := range required {
 		if !has(name) {
 			p.problem(1, "Die Spalte %q fehlt", name)
 		}
 	}
-	if !has("reps") && !has("seconds") {
+	if &columns[0] == &workoutColumns[0] && !has("reps") && !has("seconds") {
 		p.problem(1, `Eine Spalte "reps" oder "seconds" fehlt`)
 	}
 	for name := range column {
-		if !slices.Contains(csvColumns, name) {
+		if !slices.Contains(columns, name) {
 			p.problem(1, "Unbekannte Spalte %q", cut(name))
 		}
 	}
@@ -272,13 +284,22 @@ func (p *Parsed) csv(data []byte) {
 		if t, err := time.Parse("2.1.2006", date); err == nil {
 			date = t.Format(time.DateOnly)
 		}
-		set := Set{line: line}
-		if kg := get("kg"); kg != "" {
-			set.Kg = new(Kg)
-			if f, err := strconv.ParseFloat(strings.Replace(kg, ",", ".", 1), 64); err != nil || set.Kg.set(f) != nil {
-				p.problem(line, "%q ist kein Gewicht", cut(kg))
-			}
+		if &columns[0] == &cardioColumns[0] {
+			p.Cardio = append(p.Cardio, Cardio{
+				Date: date, Type: cardioType(get("type")), DurationMin: p.minutes(line, get("duration_min")), DistanceKm: p.decimal(line, get("distance_km"), "keine Strecke"),
+				AvgHR: p.count(line, get("avg_hr")), MaxHR: p.count(line, get("max_hr")), Note: get("note"), line: line,
+			})
+			continue
 		}
+		if &columns[0] == &weightColumns[0] {
+			kg := p.decimal(line, get("kg"), "kein Gewicht")
+			if kg == nil {
+				kg = new(Kg) // fällt in check auf
+			}
+			p.BodyWeight = append(p.BodyWeight, Weight{Date: date, Kg: *kg, line: line})
+			continue
+		}
+		set := Set{line: line, Kg: p.decimal(line, get("kg"), "kein Gewicht")}
 		set.Reps, set.Seconds = p.count(line, get("reps")), p.count(line, get("seconds"))
 		switch v := strings.ToLower(get("warmup")); v {
 		case "", "0", "false", "nein", "falsch":
@@ -308,6 +329,63 @@ func (p *Parsed) csv(data []byte) {
 		}
 		w.Exercises[j].Sets = append(w.Exercises[j].Sets, set)
 	}
+}
+
+// decimal liest eine Zahl mit Komma oder Punkt.
+func (p *Parsed) decimal(line int, text, wrong string) *Kg {
+	if text == "" {
+		return nil
+	}
+	n := new(Kg)
+	if f, err := strconv.ParseFloat(strings.Replace(text, ",", ".", 1), 64); err != nil || n.set(f) != nil {
+		p.problem(line, "%q ist %s", cut(text), wrong)
+	}
+	return n
+}
+
+// minutes liest „32,5“, „32:30“ oder „1:05:00“.
+func (p *Parsed) minutes(line int, text string) *float64 {
+	if text == "" {
+		return nil
+	}
+	parts := strings.Split(text, ":")
+	if len(parts) == 1 {
+		f, err := strconv.ParseFloat(strings.Replace(text, ",", ".", 1), 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
+			p.problem(line, "%q ist keine Dauer", cut(text))
+			f = 1
+		}
+		return &f
+	}
+	seconds := 0
+	for i, part := range parts {
+		n, err := strconv.Atoi(part)
+		if err != nil || n < 0 || i > 0 && n > 59 || n > 10_000 || len(parts) > 3 {
+			p.problem(line, "%q ist keine Dauer", cut(text))
+			n = 0
+		}
+		seconds = seconds*60 + n
+		if len(parts) > 3 {
+			break
+		}
+	}
+	f := float64(seconds) / 60
+	return &f
+}
+
+// cardioType versteht auch die deutschen Namen.
+func cardioType(text string) string {
+	for t, names := range cardioNames {
+		if slices.Contains(names, strings.ToLower(text)) {
+			return string(t)
+		}
+	}
+	return text
+}
+
+var cardioNames = map[training.CardioType][]string{
+	training.CardioRun: {"laufen", "lauf"}, training.CardioTreadmill: {"laufband"}, training.CardioBike: {"rad", "radfahren", "fahrrad"},
+	training.CardioSwim: {"schwimmen"}, training.CardioOther: {"sonstige", "sonstiges"},
 }
 
 func (p *Parsed) count(line int, text string) *int {
@@ -406,16 +484,62 @@ func (p *Parsed) check(now time.Time) {
 		}
 	}
 	tomorrow := now.In(training.Berlin).AddDate(0, 0, 1).Format(time.DateOnly)
+	source := func(line int, s string) {
+		if s != "" && s != "manual" && s != "import" {
+			p.problem(line, "Unbekannte Herkunft %q", cut(s))
+		}
+	}
+	optional := func(line int, what string, n *int, low, high int) {
+		if n != nil {
+			number(line, what, *n, low, high)
+		}
+	}
+	for i := range p.Cardio {
+		c := &p.Cardio[i]
+		id(c.line, c.ID)
+		if !p.day(c.line, c.Date, tomorrow, c.ID != "") {
+			continue
+		}
+		if !training.CardioType(c.Type).Valid() {
+			p.problem(c.line, "Unbekannte Art %q", cut(c.Type))
+		}
+		if d := c.DurationMin; d != nil && (*d*60 < 0.5 || *d > 24*60) {
+			p.problem(c.line, "Die Dauer muss zwischen 1 Sekunde und 1440 Minuten liegen")
+		}
+		if d := c.DistanceKm; d != nil && (*d < 1 || *d > 1_000_000) {
+			p.problem(c.line, "Die Strecke muss zwischen 0,001 und 1000 km liegen")
+		}
+		if c.DurationMin == nil && c.DistanceKm == nil {
+			p.problem(c.line, "Dauer oder Strecke fehlt")
+		}
+		optional(c.line, "Durchschnittspuls", c.AvgHR, 30, 250)
+		optional(c.line, "Höchstpuls", c.MaxHR, 30, 250)
+		if c.AvgHR != nil && c.MaxHR != nil && *c.AvgHR > *c.MaxHR {
+			p.problem(c.line, "Der Durchschnittspuls liegt über dem Höchstpuls")
+		}
+		text(c.line, "Notiz", &c.Note, 0, 2000)
+		source(c.line, c.Source)
+		c.start = p.moment(c.line, c.Date, c.Start)
+	}
+	weighed := map[string]bool{}
+	for _, w := range p.BodyWeight {
+		if !p.day(w.line, w.Date, tomorrow, false) {
+			continue
+		}
+		if weighed[w.Date] {
+			p.problem(w.line, "Für den %s gibt es zwei Gewichte", w.Date)
+		}
+		weighed[w.Date] = true
+		if w.Kg < training.MinWeightG || w.Kg > training.MaxWeightG {
+			p.problem(w.line, "Das Körpergewicht muss zwischen 20 und 400 kg liegen")
+		}
+		source(w.line, w.Source)
+	}
 	for i := range p.Workouts {
 		w := &p.Workouts[i]
 		id(w.line, w.ID)
-		if _, err := time.Parse(time.DateOnly, w.Date); err != nil {
-			p.problem(w.line, "%q ist kein Datum wie 2026-01-05", cut(w.Date))
+		if !p.day(w.line, w.Date, tomorrow, w.ID != "") {
 			continue
-		}
-		// Der eigene Export muss immer wieder einlesbar sein, auch wenn eine Uhr falsch ging.
-		if w.Date > tomorrow && w.ID == "" {
-			p.problem(w.line, "Das Datum %s liegt in der Zukunft", w.Date)
 		}
 		if w.ProgramDay = strings.TrimSpace(w.ProgramDay); w.ProgramDay == "" {
 			w.ProgramDay = "Training"
@@ -425,9 +549,7 @@ func (p *Parsed) check(now time.Time) {
 		if w.ProgramDayID != "" && !uuid.MatchString(w.ProgramDayID) {
 			p.problem(w.line, "Ungültige ID %q", cut(w.ProgramDayID))
 		}
-		if w.Source != "" && w.Source != "manual" && w.Source != "import" {
-			p.problem(w.line, "Unbekannte Herkunft %q", cut(w.Source))
-		}
+		source(w.line, w.Source)
 		p.times(w)
 		number(w.line, "Zahl der Übungen", len(w.Exercises), 0, 100)
 		for j := range w.Exercises {
@@ -465,23 +587,37 @@ func (s Set) value() int {
 	return *s.Reps
 }
 
-func (p *Parsed) times(w *Workout) {
-	moment := func(text string) *time.Time {
-		if text == "" {
-			return nil
-		}
-		t, err := time.Parse(time.RFC3339, text)
-		if err != nil {
-			t, err = time.ParseInLocation("2006-01-02 15:04", w.Date+" "+text, training.Berlin)
-		}
-		if err != nil {
-			p.problem(w.line, "%q ist keine Uhrzeit wie 18:30", cut(text))
-			return nil
-		}
-		t = t.UTC().Truncate(time.Second)
-		return &t
+// day prüft ein Datum. exported: Der eigene Export muss immer wieder einlesbar sein, auch wenn eine Uhr falsch ging.
+func (p *Parsed) day(line int, date, tomorrow string, exported bool) bool {
+	if _, err := time.Parse(time.DateOnly, date); err != nil {
+		p.problem(line, "%q ist kein Datum wie 2026-01-05", cut(date))
+		return false
 	}
-	w.start, w.end = moment(w.Start), moment(w.End)
+	if date > tomorrow && !exported {
+		p.problem(line, "Das Datum %s liegt in der Zukunft", date)
+	}
+	return true
+}
+
+// moment liest einen Zeitpunkt oder eine Uhrzeit in Deutschland.
+func (p *Parsed) moment(line int, date, text string) *time.Time {
+	if text == "" {
+		return nil
+	}
+	t, err := time.Parse(time.RFC3339, text)
+	if err != nil {
+		t, err = time.ParseInLocation("2006-01-02 15:04", date+" "+text, training.Berlin)
+	}
+	if err != nil {
+		p.problem(line, "%q ist keine Uhrzeit wie 18:30", cut(text))
+		return nil
+	}
+	t = t.UTC().Truncate(time.Second)
+	return &t
+}
+
+func (p *Parsed) times(w *Workout) {
+	w.start, w.end = p.moment(w.line, w.Date, w.Start), p.moment(w.line, w.Date, w.End)
 	if d := w.DurationMin; d != nil {
 		switch {
 		case *d < 0 || *d > 24*60:

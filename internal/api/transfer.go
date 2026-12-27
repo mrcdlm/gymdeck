@@ -26,7 +26,9 @@ type transferer struct {
 
 func (t transferer) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/export/gymdeck.json", t.user(t.exportJSON))
-	mux.HandleFunc("GET /api/export/workouts.csv", t.user(t.exportCSV))
+	mux.HandleFunc("GET /api/export/workouts.csv", t.user(t.exportCSV("trainings", transfer.WriteWorkouts)))
+	mux.HandleFunc("GET /api/export/cardio.csv", t.user(t.exportCSV("ausdauer", transfer.WriteCardio)))
+	mux.HandleFunc("GET /api/export/body_weight.csv", t.user(t.exportCSV("gewicht", transfer.WriteWeight)))
 	mux.HandleFunc("POST /api/import/preview", t.user(t.previewImport))
 	mux.HandleFunc("POST /api/import", t.user(t.runImport))
 }
@@ -55,16 +57,18 @@ func (t transferer) exportJSON(w http.ResponseWriter, r *http.Request, l login) 
 	}
 }
 
-func (t transferer) exportCSV(w http.ResponseWriter, r *http.Request, l login) {
-	if f, ok := t.export(w, r, l, "text/csv; charset=utf-8", "gymdeck-trainings-"+t.today()+".csv"); ok {
-		_ = transfer.WriteCSV(w, f)
+func (t transferer) exportCSV(name string, write func(io.Writer, transfer.File) error) func(http.ResponseWriter, *http.Request, login) {
+	return func(w http.ResponseWriter, r *http.Request, l login) {
+		if f, ok := t.export(w, r, l, "text/csv; charset=utf-8", "gymdeck-"+name+"-"+t.today()+".csv"); ok {
+			_ = write(w, f)
+		}
 	}
 }
 
 type importOptions struct {
 	Mapping  map[string]string          `json:"mapping"`
 	Programs bool                       `json:"programs"`
-	Workouts map[string]transfer.Status `json:"workouts"`
+	Entries  map[string]transfer.Status `json:"entries"`
 }
 
 // read liest Datei und Auswahl aus dem Formular. release gibt den Platz für den nächsten Import frei.
@@ -164,7 +168,7 @@ func (t transferer) runImport(w http.ResponseWriter, r *http.Request, l login) {
 		if len(preview.Problems) > 0 {
 			return nil, errImportInvalid
 		}
-		c, ok := all.Select(o.Programs, o.Workouts)
+		c, ok := all.Select(o.Programs, o.Entries)
 		if !ok {
 			return nil, errImportStale
 		}
@@ -182,7 +186,9 @@ func (t transferer) runImport(w http.ResponseWriter, r *http.Request, l login) {
 		t.fail(w, r, err)
 	default:
 		// Nur Zahlen, keine Inhalte.
-		t.log.Info("Import übernommen", "trainings", len(done.Workouts), "programme", len(done.Programs), "uebungen", len(done.Exercises))
-		writeJSON(w, http.StatusOK, map[string]int{"workouts": len(done.Workouts), "programs": len(done.Programs), "exercises": len(done.Exercises)})
+		t.log.Info("Import übernommen", "trainings", len(done.Workouts), "ausdauer", len(done.Cardio), "gewichte", len(done.Weights), "programme", len(done.Programs), "uebungen", len(done.Exercises))
+		writeJSON(w, http.StatusOK, map[string]int{
+			"workouts": len(done.Workouts), "cardio": len(done.Cardio), "weights": len(done.Weights), "programs": len(done.Programs), "exercises": len(done.Exercises),
+		})
 	}
 }

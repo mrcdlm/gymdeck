@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clock, goalText, kg, parseCount, parseKg, planText, setText, shortDate, today } from './format'
+import { changeText, clock, goalText, kg, parseCount, parseKg, planText, setText, shortDate, today } from './format'
 
 describe('Gewichte', () => {
   it('schreibt deutsch', () => {
@@ -7,6 +7,9 @@ describe('Gewichte', () => {
   })
   it('liest Komma und Punkt', () => {
     expect(['82,5', '82.5', ' 80 ', '0', '1,25'].map(parseKg)).toEqual([82500, 82500, 80000, 0, 1250])
+  })
+  it('nennt die Veränderung', () => {
+    expect([-500, 1234, 0, -40].map(changeText)).toEqual(['−0,5 kg', '+1,2 kg', 'unverändert', 'unverändert'])
   })
   it('lehnt Unsinn ab', () => {
     expect(['', '-5', '8,', ',5', '1e3', '80 kg', '2001', '1.000,5'].map(parseKg)).toEqual(Array(8).fill(null))

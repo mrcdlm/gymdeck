@@ -2,6 +2,8 @@
   import { untrack } from 'svelte'
   import Account from './lib/Account.svelte'
   import Admin from './lib/Admin.svelte'
+  import Body from './lib/Body.svelte'
+  import Cardio from './lib/Cardio.svelte'
   import Data from './lib/Data.svelte'
   import Dock from './lib/Dock.svelte'
   import { gym, open, resume, sync } from './lib/gym.svelte'
@@ -83,6 +85,10 @@
         <Data />
       {:else if view.path === '/training'}
         <Training />
+      {:else if view.path === '/ausdauer'}
+        <Cardio />
+      {:else if view.path === '/koerper'}
+        <Body />
       {:else if view.path === '/einstellungen'}
         <Account />
       {:else}

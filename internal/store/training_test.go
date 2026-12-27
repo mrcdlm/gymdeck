@@ -408,10 +408,12 @@ func TestTemplateReusesExercises(t *testing.T) {
 func TestUserDeletionRemovesTraining(t *testing.T) {
 	s, ctx := gym(t), t.Context()
 	ok(t, s.SaveWorkout(ctx, erika, workout(100, "2030-01-07", 1, 10), noon))
+	ok(t, s.SaveCardio(ctx, erika, Cardio{ID: uid(300), Type: "run", Date: "2030-01-07", DurationS: new(60), CreatedAt: noon}))
+	ok(t, s.SaveWeight(ctx, erika, Weight{Date: "2030-01-07", WeightG: 80000}))
 	if _, err := s.db.Exec(`DELETE FROM user WHERE id = ?`, erika); err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"exercise", "exercise_muscle", "program", "program_day", "program_exercise", "workout", "workout_exercise", "workout_set"} {
+	for _, table := range []string{"exercise", "exercise_muscle", "program", "program_day", "program_exercise", "workout", "workout_exercise", "workout_set", "cardio", "body_weight"} {
 		var n int
 		if err := s.db.QueryRow(`SELECT count(*) FROM ` + table).Scan(&n); err != nil || n != 0 {
 			t.Errorf("%s: %d Zeilen übrig, %v", table, n, err)

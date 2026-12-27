@@ -7,11 +7,13 @@ import (
 	"time"
 )
 
-// State sind alle Übungen, Programme und Trainings eines Benutzers, Grundlage für Export und Import.
+// State sind alle Daten eines Benutzers, Grundlage für Export und Import.
 type State struct {
 	Exercises []Exercise
 	Programs  []Program
 	Workouts  []Workout // älteste zuerst, auch gelöschte
+	Cardio    []Cardio  // ebenso
+	Weights   []Weight  // ebenso, nur von Hand und aus Importen
 }
 
 // Changes ist das Ergebnis eines Imports. Alles davon wird geschrieben oder nichts.
@@ -19,6 +21,8 @@ type Changes struct {
 	Exercises []Exercise
 	Programs  []Program // nur neue
 	Workouts  []Workout
+	Cardio    []Cardio
+	Weights   []Weight
 }
 
 // Taken meldet, welche IDs schon einem anderen Benutzer gehören. Fremde Daten verrät es nicht.
@@ -74,6 +78,16 @@ func (s *Store) Import(ctx context.Context, userID string, now time.Time, plan f
 				return err
 			}
 		}
+		for _, x := range c.Cardio {
+			if err := saveCardio(ctx, tx, userID, x); err != nil {
+				return err
+			}
+		}
+		for _, x := range c.Weights {
+			if err := saveWeight(ctx, tx, userID, x); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 }
@@ -87,7 +101,8 @@ func taken(ctx context.Context, tx *sql.Tx, userID string, ids []string) (map[st
 	found, err := query(ctx, tx, func(id *string) []any { return []any{id} }, `WITH wanted AS (SELECT value AS id FROM json_each(?1))
 		SELECT id FROM exercise WHERE user_id <> ?2 AND id IN (SELECT id FROM wanted)
 		UNION SELECT id FROM program WHERE user_id <> ?2 AND id IN (SELECT id FROM wanted)
-		UNION SELECT id FROM workout WHERE user_id <> ?2 AND id IN (SELECT id FROM wanted)`, string(list), userID)
+		UNION SELECT id FROM workout WHERE user_id <> ?2 AND id IN (SELECT id FROM wanted)
+		UNION SELECT id FROM cardio WHERE user_id <> ?2 AND id IN (SELECT id FROM wanted)`, string(list), userID)
 	out := map[string]bool{}
 	for _, id := range found {
 		out[id] = true
@@ -108,6 +123,16 @@ func loadState(ctx context.Context, tx *sql.Tx, userID string) (State, error) {
 		return []any{&w.ID, &w.DayID, &w.DayName, &w.Date, optionalTimeScan{&w.StartedAt}, optionalTimeScan{&w.EndedAt}, &w.Note, &w.Source, &w.Deleted, &w.ChangedAt, timeScan{&w.CreatedAt}}
 	}, `SELECT id, coalesce(day_id, ''), day_name, local_date, started_at, ended_at, note, source, deleted, changed_at, created_at
 		FROM workout WHERE user_id = ? ORDER BY local_date, coalesce(started_at, ''), created_at, id`, userID); err != nil {
+		return out, err
+	}
+
+	if out.Cardio, err = query(ctx, tx, (*Cardio).fields, `SELECT `+cardioColumns+` FROM cardio WHERE user_id = ?
+		ORDER BY local_date, coalesce(started_at, ''), created_at, id`, userID); err != nil {
+		return out, err
+	}
+	// Was andere Quellen liefern, kommt von dort wieder und gehört nicht in die Datei.
+	if out.Weights, err = query(ctx, tx, (*Weight).fields, `SELECT local_date, weight_g, source, deleted FROM body_weight
+		WHERE user_id = ? AND source IN ('manual', 'import') ORDER BY local_date, deleted DESC`, userID); err != nil {
 		return out, err
 	}
 

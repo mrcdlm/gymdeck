@@ -3,7 +3,7 @@
   import { longDate } from './format'
   import { gym, sync } from './gym.svelte'
   import { authed, refresh } from './session.svelte'
-  import { count, fileName, groups, type Preview, select } from './transfer'
+  import { count, countEntries, doneText, entryText, fileName, groups, type Preview, select } from './transfer'
 
   let error = $state('')
   let notice = $state('')
@@ -19,7 +19,8 @@
   let programs = $state(true)
 
   const exercises = $derived(gym.overview?.exercises ?? [])
-  const same = $derived(preview?.workouts.filter((w) => w.status === 'same').length ?? 0)
+  const same = $derived(preview?.entries.filter((e) => e.status === 'same') ?? [])
+  const picked = $derived(preview?.entries.filter((e) => chosen.has(e.key)) ?? [])
   const newPrograms = $derived(preview?.programs.filter((p) => p.status === 'new').map((p) => p.name) ?? [])
   const extras = $derived(newPrograms.length + (preview?.exercises.length ?? 0) > 0)
   const nothing = $derived(chosen.size === 0 && !(extras && programs))
@@ -87,7 +88,7 @@
 
   async function look() {
     const next = await authed<Preview>('POST', '/import/preview', form({ mapping }))
-    chosen = select(next.workouts, preview?.workouts ?? [], chosen)
+    chosen = select(next.entries, preview?.entries ?? [], chosen)
     for (const u of next.unknown) mapping[u.name] ??= u.suggestion
     preview = next
   }
@@ -102,11 +103,11 @@
 
   const open = () =>
     run(async () => {
-      const picked = input?.files?.[0]
-      if (!picked) return
+      const source = input?.files?.[0]
+      if (!source) return
       reset()
       // Gleich lesen: iOS gibt eine Datei aus der Cloud später evtl. nicht mehr her.
-      file = new File([await picked.arrayBuffer()], picked.name)
+      file = new File([await source.arrayBuffer()], source.name)
       await look()
     })
 
@@ -126,17 +127,11 @@
 
   const apply = () =>
     run(async () => {
-      const workouts = Object.fromEntries(preview!.workouts.filter((w) => chosen.has(w.id)).map((w) => [w.id, w.status]))
+      const entries = Object.fromEntries(picked.map((e) => [e.key, e.status]))
       try {
-        const done = await authed<{ workouts: number; programs: number; exercises: number }>('POST', '/import', form({ mapping, programs: extras && programs, workouts }))
+        const done = await authed<Parameters<typeof doneText>[0]>('POST', '/import', form({ mapping, programs: extras && programs, entries }))
         reset()
-        notice = `Übernommen: ${[
-          count(done.workouts, 'Training', 'Trainings'),
-          done.exercises ? count(done.exercises, 'Übung', 'Übungen') : '',
-          done.programs ? count(done.programs, 'Programm', 'Programme') : '',
-        ]
-          .filter(Boolean)
-          .join(', ')}.`
+        notice = `Übernommen: ${doneText(done)}.`
       } catch (err) {
         if (err instanceof ApiError && err.status === 409) await look()
         throw err
@@ -150,10 +145,12 @@
 
 <section class="glass card" aria-labelledby="export">
   <h2 id="export">Export</h2>
-  <p>Die JSON-Datei enthält alle Übungen, Pläne und Trainings und lässt sich hier wieder einlesen. Die CSV-Datei ist für Excel.</p>
+  <p>Die JSON-Datei enthält alles: Übungen, Pläne, Trainings, Ausdauer und Gewicht. Sie lässt sich hier wieder einlesen. Die CSV-Dateien sind für Excel.</p>
   <div class="buttons">
     <button onclick={() => download('gymdeck.json')} disabled={busy}>Alles als JSON</button>
     <button onclick={() => download('workouts.csv')} disabled={busy}>Trainings als CSV</button>
+    <button onclick={() => download('cardio.csv')} disabled={busy}>Ausdauer als CSV</button>
+    <button onclick={() => download('body_weight.csv')} disabled={busy}>Gewicht als CSV</button>
   </div>
   {#if ready}
     {const made = $derived(ready)}
@@ -214,37 +211,37 @@
           </span>
         </label>
       {/if}
-      {#each groups(preview.workouts) as g (g.title)}
-        {const all = $derived(g.workouts.every((w) => chosen.has(w.id)))}
+      {#each groups(preview.entries) as g (g.title)}
+        {const all = $derived(g.entries.every((e) => chosen.has(e.key)))}
         <div class="group" role="group" aria-label={g.title}>
           <label class="check">
             <input
               type="checkbox"
               checked={all}
-              indeterminate={!all && g.workouts.some((w) => chosen.has(w.id))}
+              indeterminate={!all && g.entries.some((e) => chosen.has(e.key))}
               onchange={(e) =>
                 toggle(
-                  g.workouts.map((w) => w.id),
+                  g.entries.map((e) => e.key),
                   e.currentTarget.checked,
                 )}
             />
-            <span><strong>{g.title}</strong><small>{count(g.workouts.length, 'Training', 'Trainings')}</small></span>
+            <span><strong>{g.title}</strong><small>{countEntries(g.entries)}</small></span>
           </label>
           {#if g.hint}<p class="hint">{g.hint}</p>{/if}
-          <details open={g.workouts.length <= 10}>
+          <details open={g.entries.length <= 10}>
             <summary>Einzeln ansehen</summary>
-            {#each g.workouts as w (w.id)}
+            {#each g.entries as w (w.key)}
               <label class="check">
-                <input type="checkbox" checked={chosen.has(w.id)} onchange={(e) => toggle([w.id], e.currentTarget.checked)} />
-                <span>{longDate(w.date)}<small>{w.name} · {count(w.exercises, 'Übung', 'Übungen')}, {count(w.sets, 'Satz', 'Sätze')}</small></span>
+                <input type="checkbox" checked={chosen.has(w.key)} onchange={(e) => toggle([w.key], e.currentTarget.checked)} />
+                <span>{longDate(w.date)}<small>{entryText(w)}</small></span>
               </label>
             {/each}
           </details>
         </div>
       {/each}
-      {#if same}<p>{count(same, 'Training ist', 'Trainings sind')} schon vorhanden und {same === 1 ? 'bleibt' : 'bleiben'}, wie {same === 1 ? 'es ist' : 'sie sind'}.</p>{/if}
+      {#if same.length}<p>{countEntries(same)} {same.length === 1 ? 'ist schon vorhanden und bleibt unverändert' : 'sind schon vorhanden und bleiben unverändert'}.</p>{/if}
       <div class="buttons">
-        <button class="primary" onclick={apply} disabled={busy || nothing}>{nothing ? 'Nichts zu übernehmen' : chosen.size ? `${count(chosen.size, 'Training', 'Trainings')} übernehmen` : 'Übernehmen'}</button>
+        <button class="primary" onclick={apply} disabled={busy || nothing}>{nothing ? 'Nichts zu übernehmen' : chosen.size ? `${countEntries(picked)} übernehmen` : 'Übernehmen'}</button>
         <button onclick={reset} disabled={busy}>Abbrechen</button>
       </div>
     </section>

@@ -1,7 +1,10 @@
 import type { Goal, Kind, Plan } from './workout'
 
+/** Zahl mit Komma und höchstens so vielen Nachkommastellen. */
+export const decimal = (n: number, digits: number) => n.toLocaleString('de-DE', { maximumFractionDigits: digits, useGrouping: false })
+
 /** Gramm als „82,5“. */
-export const kg = (grams: number) => (grams / 1000).toLocaleString('de-DE', { maximumFractionDigits: 3, useGrouping: false })
+export const kg = (grams: number) => decimal(grams / 1000, 3)
 
 /** Liest „82,5“ oder „82.5“ als Gramm. Ungültiges ergibt null. */
 export function parseKg(text: string): number | null {
@@ -13,6 +16,12 @@ export function parseKg(text: string): number | null {
 
 export function parseCount(text: string): number | null {
   return /^\s*\d{1,5}\s*$/.test(text) ? Number(text) : null
+}
+
+/** Veränderung als „−0,5 kg“, „+1,2 kg“ oder „unverändert“, auf 100 g genau. */
+export function changeText(grams: number): string {
+  const n = Math.round(grams / 100) / 10
+  return n === 0 ? 'unverändert' : `${n > 0 ? '+' : '−'}${decimal(Math.abs(n), 1)} kg`
 }
 
 /** „2026-01-05“ als „05.01.“ */

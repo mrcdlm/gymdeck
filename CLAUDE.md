@@ -14,6 +14,8 @@ Weitere Dokumente (bei Bedarf lesen):
 Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut, das Sicherheits-Review ist gemacht (27.12.2026).
 Pocket ID ist noch nicht eingerichtet, der Login-Test damit am iPhone fehlt noch. Phase 2 ist gebaut und läuft auf docker02.
 Phase 3: Export und Import mit Vorschau sind gebaut (`/daten`), es fehlt die Übernahme der alten Daten aus der PDF.
+Aus Phase 4 vorgezogen, weil die PDF beides enthält: Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand, samt Export und Import.
+Es fehlen Health Auto Export, die Dubletten-Regel zwischen Quellen und die Trendlinie (Phase 5).
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -141,7 +143,7 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 ## Offline
 - Offline geht: Training starten, Sätze eintragen, korrigieren, abschließen. Ziele und „Letztes Mal“ für alle Einheiten
   des aktiven Programms liegen auf dem Gerät.
-- Verläufe, Kalender und Plan-Bearbeitung brauchen eine Verbindung.
+- Verläufe, Kalender, Plan-Bearbeitung, Ausdauer und Körpergewicht brauchen eine Verbindung.
 - Jeder Satz wird sofort lokal gespeichert, dann übertragen. Offenes ist sichtbar markiert.
 - iOS kennt keinen Background Sync: übertragen wird beim Öffnen, beim Zurückkehren und bei „online“.
 - Bei Konflikten gewinnt pro Satz die letzte Änderung.

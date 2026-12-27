@@ -1,18 +1,26 @@
 // Vorschau eines Imports, wie sie der Server liefert. Hier steht nur, was die Oberfläche daraus macht.
+import { cardioText, type CardioType, types } from './cardio'
+import { kg } from './format'
 import type { Kind } from './workout'
 
 type Status = 'new' | 'same' | 'changed' | 'deleted'
 
-export interface PreviewWorkout {
-  id: string
+interface Base {
+  /** ID, beim Gewicht der Tag */
+  key: string
   date: string
-  name: string
-  exercises: number
-  sets: number
   status: Status
-  /** An diesem Tag gibt es schon ein anderes Training. Vielleicht ist es dasselbe. */
+  /** An diesem Tag gibt es schon etwas Ähnliches. Vielleicht ist es dasselbe. */
   sameDay: boolean
 }
+
+/** Was null oder leer ist, lässt der Server weg. */
+export type PreviewEntry = Base &
+  (
+    | { kind: 'workout'; name?: string; exercises?: number; sets?: number }
+    | { kind: 'cardio'; type: CardioType; durationS?: number; distanceM?: number }
+    | { kind: 'weight'; weightG: number }
+  )
 
 export interface Preview {
   problems: { line: number; text: string }[]
@@ -20,44 +28,77 @@ export interface Preview {
   unknown: { name: string; kind: Kind; workouts: number; suggestion: string }[]
   exercises: string[]
   programs: { name: string; status: Status }[]
-  workouts: PreviewWorkout[]
+  entries: PreviewEntry[]
+}
+
+/** „1 Training“, „3 Trainings“ */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+const names = { workout: ['Training', 'Trainings'], cardio: ['Ausdauereinheit', 'Ausdauereinheiten'], weight: ['Gewicht', 'Gewichte'] } as const
+
+/** „3 Trainings“, bei gemischten Arten „3 Einträge“. */
+export function countEntries(list: PreviewEntry[]): string {
+  const kind = list[0]?.kind
+  const [one, many] = kind && list.every((e) => e.kind === kind) ? names[kind] : ['Eintrag', 'Einträge']
+  return count(list.length, one, many)
+}
+
+/** Was der Server übernommen hat, z. B. „2 Trainings, 1 Gewicht“. */
+export const doneText = (done: { workouts: number; cardio: number; weights: number; exercises: number; programs: number }) =>
+  (
+    [
+      [done.workouts, ...names.workout],
+      [done.cardio, ...names.cardio],
+      [done.weights, ...names.weight],
+      [done.exercises, 'Übung', 'Übungen'],
+      [done.programs, 'Programm', 'Programme'],
+    ] as const
+  )
+    .filter(([n]) => n > 0)
+    .map(([n, one, many]) => count(n, one, many))
+    .join(', ') || 'nichts, alles war schon da'
+
+export function entryText(e: PreviewEntry): string {
+  if (e.kind === 'weight') return `Körpergewicht · ${kg(e.weightG)} kg`
+  if (e.kind === 'cardio') {
+    const { durationS = null, distanceM = null } = e
+    return [types[e.type], cardioText({ durationS, distanceM, avgHr: null, maxHr: null, paceS: 0, perM: 0, perHM: 0 })].join(' · ')
+  }
+  return `${e.name ?? ''} · ${count(e.exercises ?? 0, 'Übung', 'Übungen')}, ${count(e.sets ?? 0, 'Satz', 'Sätze')}`
 }
 
 /** Neues ist vorausgewählt. Was etwas überschreibt, zurückholt oder doppelt sein könnte, wählt man selbst. */
-export const preselected = (w: PreviewWorkout) => w.status === 'new' && !w.sameDay
+export const preselected = (e: PreviewEntry) => e.status === 'new' && !e.sameDay
 
-/** Auswahl nach einer neuen Vorschau: Eigene Entscheidungen bleiben, solange sich am Training nichts geändert hat. */
-export function select(next: PreviewWorkout[], before: PreviewWorkout[], chosen: ReadonlySet<string>): Set<string> {
-  const known = new Map(before.map((w) => [w.id, w.status]))
-  return new Set(next.filter((w) => w.status !== 'same' && (known.get(w.id) === w.status ? chosen.has(w.id) : preselected(w))).map((w) => w.id))
+/** Auswahl nach einer neuen Vorschau: Eigene Entscheidungen bleiben, solange sich am Eintrag nichts geändert hat. */
+export function select(next: PreviewEntry[], before: PreviewEntry[], chosen: ReadonlySet<string>): Set<string> {
+  const known = new Map(before.map((e) => [e.key, e.status]))
+  return new Set(next.filter((e) => e.status !== 'same' && (known.get(e.key) === e.status ? chosen.has(e.key) : preselected(e))).map((e) => e.key))
 }
 
 export interface Group {
   title: string
   hint: string
-  workouts: PreviewWorkout[]
+  entries: PreviewEntry[]
 }
 
-/** Teilt die Trainings danach auf, was mit ihnen passiert. Leere Gruppen fehlen. */
-export function groups(list: PreviewWorkout[]): Group[] {
+/** Teilt die Einträge danach auf, was mit ihnen passiert. Leere Gruppen fehlen. */
+export function groups(list: PreviewEntry[]): Group[] {
   return [
-    { title: 'Neu', hint: '', workouts: list.filter(preselected) },
+    { title: 'Neu', hint: '', entries: list.filter(preselected) },
     {
       title: 'Vielleicht doppelt',
-      hint: 'An diesen Tagen gibt es in gymdeck schon ein Training. Wähle nur aus, was wirklich fehlt.',
-      workouts: list.filter((w) => w.status === 'new' && w.sameDay),
+      hint: 'An diesen Tagen gibt es in gymdeck schon etwas Ähnliches. Wähle nur aus, was wirklich fehlt.',
+      entries: list.filter((e) => e.status === 'new' && e.sameDay),
     },
     {
       title: 'Geändert',
-      hint: 'Diese Trainings stehen in gymdeck anders. Was du auswählst, wird mit dem Stand aus der Datei überschrieben.',
-      workouts: list.filter((w) => w.status === 'changed'),
+      hint: 'Das steht in gymdeck anders. Was du auswählst, wird mit dem Stand aus der Datei überschrieben.',
+      entries: list.filter((e) => e.status === 'changed'),
     },
-    { title: 'Gelöscht', hint: 'Diese Trainings hast du in gymdeck gelöscht. Was du auswählst, kommt zurück.', workouts: list.filter((w) => w.status === 'deleted') },
-  ].filter((g) => g.workouts.length)
+    { title: 'Gelöscht', hint: 'Das hast du in gymdeck gelöscht. Was du auswählst, kommt zurück.', entries: list.filter((e) => e.status === 'deleted') },
+  ].filter((g) => g.entries.length)
 }
-
-/** „1 Training“, „3 Trainings“ */
-export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** Name aus dem Header der Antwort, z. B. gymdeck-2026-01-05.json. */
 export const fileName = (header: string | null, fallback: string) => /filename="([\w.-]+)"/.exec(header ?? '')?.[1] ?? fallback

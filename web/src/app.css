@@ -140,6 +140,17 @@ select {
   font-size: 16px;
 }
 
+/* iOS macht Datum und Uhrzeit sonst breiter als das Feld und zentriert den Text. */
+input[type='date'],
+input[type='time'] {
+  min-width: 0;
+  appearance: none;
+}
+
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 button,
 .button {
   display: inline-flex;

@@ -24,6 +24,8 @@ type File struct {
 	Exercises  []Exercise `json:"exercises"`
 	Programs   []Program  `json:"programs"`
 	Workouts   []Workout  `json:"workouts"`
+	Cardio     []Cardio   `json:"cardio"`
+	BodyWeight []Weight   `json:"body_weight"`
 }
 
 type Exercise struct {
@@ -106,6 +108,44 @@ type Set struct {
 
 	line int // nur bei CSV
 }
+
+type Cardio struct {
+	ID          string     `json:"id,omitempty"`
+	Date        string     `json:"date"`
+	Type        string     `json:"type"`
+	Start       string     `json:"start,omitempty"`
+	DurationMin *float64   `json:"duration_min,omitempty"`
+	DistanceKm  *Km        `json:"distance_km,omitempty"`
+	AvgHR       *int       `json:"avg_hr,omitempty"`
+	MaxHR       *int       `json:"max_hr,omitempty"`
+	Note        string     `json:"note,omitempty"`
+	Source      string     `json:"source,omitempty"`
+	Created     *time.Time `json:"created,omitempty"`
+
+	line  int
+	start *time.Time
+}
+
+// seconds ist die Dauer in ganzen Sekunden.
+func (c Cardio) seconds() *int {
+	if c.DurationMin == nil {
+		return nil
+	}
+	n := int(math.Round(*c.DurationMin * 60))
+	return &n
+}
+
+// Weight ist das Körpergewicht an einem Tag.
+type Weight struct {
+	Date   string `json:"date"`
+	Kg     Kg     `json:"kg"`
+	Source string `json:"source,omitempty"`
+
+	line int
+}
+
+// Km ist eine Strecke in Metern, die in der Datei in Kilometern steht. Gerechnet wird wie bei Kg.
+type Km = Kg
 
 // Kg ist ein Gewicht in Gramm, das in der Datei in Kilogramm steht.
 type Kg int

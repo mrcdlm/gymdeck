@@ -3,6 +3,7 @@ package transfer
 import (
 	"encoding/csv"
 	"io"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -15,7 +16,7 @@ import (
 func Export(s store.State, now time.Time) File {
 	f := File{
 		Format: formatName, Version: formatVersion, ExportedAt: now.UTC().Format(time.RFC3339),
-		Exercises: []Exercise{}, Programs: []Program{}, Workouts: []Workout{},
+		Exercises: []Exercise{}, Programs: []Program{}, Workouts: []Workout{}, Cardio: []Cardio{}, BodyWeight: []Weight{},
 	}
 	names := map[string]string{}
 	kinds := map[string]training.Kind{}
@@ -52,6 +53,26 @@ func Export(s store.State, now time.Time) File {
 		}
 		f.Workouts = append(f.Workouts, out)
 	}
+	for _, c := range s.Cardio {
+		if c.Deleted {
+			continue
+		}
+		out := Cardio{ID: c.ID, Date: c.Date, Type: string(c.Type), Start: moment(c.StartedAt), AvgHR: c.AvgHR, MaxHR: c.MaxHR, Note: c.Note, Source: c.Source, Created: &c.CreatedAt}
+		if c.DurationS != nil {
+			minutes := math.Round(float64(*c.DurationS)/60*10_000) / 10_000 // genau genug für ganze Sekunden
+			out.DurationMin = &minutes
+		}
+		if c.DistanceM != nil {
+			km := Km(*c.DistanceM)
+			out.DistanceKm = &km
+		}
+		f.Cardio = append(f.Cardio, out)
+	}
+	for _, w := range s.Weights {
+		if !w.Deleted {
+			f.BodyWeight = append(f.BodyWeight, Weight{Date: w.Date, Kg: Kg(w.WeightG), Source: w.Source})
+		}
+	}
 	return f
 }
 
@@ -80,36 +101,71 @@ func moment(t *time.Time) string {
 	return t.UTC().Format(time.RFC3339)
 }
 
-// WriteCSV schreibt eine Zeile je Satz, passend für ein deutsches Excel: Semikolon, Dezimalkomma, UTF-8 mit BOM.
-func WriteCSV(out io.Writer, f File) error {
+// WriteCardio schreibt eine Zeile je Ausdauereinheit.
+func WriteCardio(out io.Writer, f File) error {
+	return writeCSV(out, cardioColumns, func(w *csv.Writer) {
+		for _, c := range f.Cardio {
+			minutes, km := "", ""
+			if c.DurationMin != nil {
+				minutes = comma(strconv.FormatFloat(*c.DurationMin, 'f', -1, 64))
+			}
+			if c.DistanceKm != nil {
+				km = comma(c.DistanceKm.String())
+			}
+			_ = w.Write([]string{c.Date, c.Type, minutes, km, number(c.AvgHR), number(c.MaxHR), escape(c.Note)})
+		}
+	})
+}
+
+// WriteWeight schreibt eine Zeile je Tag.
+func WriteWeight(out io.Writer, f File) error {
+	return writeCSV(out, weightColumns, func(w *csv.Writer) {
+		for _, x := range f.BodyWeight {
+			_ = w.Write([]string{x.Date, comma(x.Kg.String())})
+		}
+	})
+}
+
+// WriteWorkouts schreibt eine Zeile je Satz.
+func WriteWorkouts(out io.Writer, f File) error {
+	return writeCSV(out, workoutColumns, func(w *csv.Writer) {
+		for _, x := range f.Workouts {
+			note := x.Note
+			for _, e := range x.Exercises {
+				for i, s := range e.Sets {
+					kg, warmup := "", ""
+					if s.Kg != nil {
+						kg = comma(s.Kg.String())
+					}
+					if s.Warmup {
+						warmup = "ja"
+					}
+					_ = w.Write([]string{x.Date, escape(x.ProgramDay), escape(e.Name), strconv.Itoa(i + 1), kg, number(s.Reps), number(s.Seconds), warmup, escape(note)})
+					note = "" // steht nur in der ersten Zeile
+				}
+			}
+		}
+	})
+}
+
+func comma(s string) string { return strings.Replace(s, ".", ",", 1) }
+
+func number(n *int) string {
+	if n == nil {
+		return ""
+	}
+	return strconv.Itoa(*n)
+}
+
+// writeCSV passt für ein deutsches Excel: Semikolon, Dezimalkomma, UTF-8 mit BOM.
+func writeCSV(out io.Writer, columns []string, rows func(*csv.Writer)) error {
 	if _, err := io.WriteString(out, "\ufeff"); err != nil {
 		return err
 	}
 	w := csv.NewWriter(out)
 	w.Comma, w.UseCRLF = ';', true
-	_ = w.Write(csvColumns)
-	number := func(n *int) string {
-		if n == nil {
-			return ""
-		}
-		return strconv.Itoa(*n)
-	}
-	for _, x := range f.Workouts {
-		note := x.Note
-		for _, e := range x.Exercises {
-			for i, s := range e.Sets {
-				kg, warmup := "", ""
-				if s.Kg != nil {
-					kg = strings.Replace(s.Kg.String(), ".", ",", 1)
-				}
-				if s.Warmup {
-					warmup = "ja"
-				}
-				_ = w.Write([]string{x.Date, escape(x.ProgramDay), escape(e.Name), strconv.Itoa(i + 1), kg, number(s.Reps), number(s.Seconds), warmup, escape(note)})
-				note = "" // steht nur in der ersten Zeile
-			}
-		}
-	}
+	_ = w.Write(columns)
+	rows(w)
 	w.Flush()
 	return w.Error()
 }

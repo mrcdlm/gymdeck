@@ -81,7 +81,7 @@ Export und Import nutzen dasselbe Format. Damit ist der Export zugleich ein lesb
 Transaktion. Unbekannte Übungen ordnet man in der Vorschau zu oder legt sie an.
 
 **Mehrfach importieren ist sicher:** Einträge werden über `id` erkannt. Fehlt sie, dient ein Fingerabdruck aus Datum, Einheit und
-laufender Nummer am Tag.
+laufender Nummer am Tag, bei Ausdauer aus Datum, Art und laufender Nummer. Beim Körpergewicht zählt das Datum.
 
 ### JSON
 Im Austauschformat stehen lesbare Einheiten (kg, km, Minuten), gespeichert wird in Gramm, Metern und Sekunden.
@@ -123,10 +123,11 @@ damals (`target`). Am einfachsten sieht man das vollständige Format an einem ei
 - Zeiten: `start` als Zeitpunkt oder nur `"18:30"`, das Ende als `end` oder `duration_min`. Übungen auf Zeit haben `seconds` statt `reps`.
 - Fehlt `target`, kommt die Vorgabe aus der gleichnamigen Einheit des aktiven Programms, sonst aus den Sätzen selbst.
 - Tippfehler in Feldnamen, IDs doppelt, Datum in der Zukunft usw. sind Fehler. Mit einem Fehler wird nichts übernommen.
-- `cardio` und `body_weight` überspringt gymdeck bis Phase 4 mit einem Hinweis. Dieselbe Datei lässt sich dann noch einmal importieren.
+- `cardio`: `type` ist `run`, `treadmill`, `bike`, `swim` oder `other`. Dauer oder Strecke ist Pflicht, `start`, `avg_hr`, `max_hr` und `note` nicht.
+- `body_weight`: höchstens ein Wert je Tag. Er ersetzt den von Hand eingetragenen nur, wenn man ihn in der Vorschau auswählt.
 
-**Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training, weicht der Stand ab oder wurde
-das Training in gymdeck gelöscht, entscheidet man selbst. Vorhandene Übungen und Programme ändert ein Import nie.
+**Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training oder eine Einheit derselben Art, weicht der Stand ab oder wurde
+der Eintrag in gymdeck gelöscht, entscheidet man selbst. Vorhandene Übungen und Programme ändert ein Import nie.
 Eine Datei darf 16 MB groß sein, das reicht für mehr als 20 Jahre Training.
 
 ### CSV
@@ -135,10 +136,11 @@ Je Datenart eine Datei, UTF-8. Trennzeichen Komma oder Semikolon, Dezimalkomma u
 | Datei | Spalten |
 |---|---|
 | `workouts.csv` | `date,program_day,exercise,set,kg,reps,seconds,warmup,note` (Pflicht: `date`, `exercise` und `reps` oder `seconds`) |
-| `cardio.csv` | `date,type,duration_min,distance_km,avg_hr,note` |
+| `cardio.csv` | `date,type,duration_min,distance_km,avg_hr,max_hr,note` (Pflicht: `date`, `type` und Dauer oder Strecke) |
 | `body_weight.csv` | `date,kg` |
 
-Bisher gibt es nur `workouts.csv`, die anderen beiden folgen in Phase 4. Zeilen mit gleichem Datum und gleicher Einheit sind ein Training.
+Welche Art es ist, erkennt gymdeck an der Kopfzeile. In `workouts.csv` sind Zeilen mit gleichem Datum und gleicher Einheit ein Training.
+In `cardio.csv` geht `type` auch auf Deutsch (Laufen, Laufband, Rad, Schwimmen, Sonstige) und die Dauer auch als `32:30` oder `1:05:00`.
 CSV kennt keine IDs und keine Vorgaben, zum Sichern und Wiederherstellen ist JSON da. Der Export passt für ein deutsches Excel
 (Semikolon, Dezimalkomma). Text, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein `'` davor, damit Excel ihn nicht als Formel ausführt.
 

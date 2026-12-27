@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,8 +42,9 @@ const example = `{
       ]
     }
   ],
-  "cardio": [{ "date": "2030-01-06", "type": "run", "duration_min": 30 }],
-  "body_weight": []
+  "cardio": [{ "date": "2030-01-06", "type": "run", "duration_min": 30.5, "distance_km": 5.2 }],
+  "body_weight": [{ "date": "2030-01-07", "kg": 80.4 }],
+  "schlaf": [{}]
 }`
 
 // state ist ein Konto mit Beinpresse im aktiven Plan A.
@@ -70,9 +73,9 @@ func choose(t *testing.T, p Preview, all *Import) *store.Changes {
 		t.Fatal(p.Problems)
 	}
 	pick := map[string]Status{}
-	for _, w := range p.Workouts {
+	for _, w := range p.Entries {
 		if w.Status != StatusSame {
-			pick[w.ID] = w.Status
+			pick[w.Key] = w.Status
 		}
 	}
 	c, ok := all.Select(true, pick)
@@ -112,12 +115,26 @@ func apply(s store.State, c *store.Changes) store.State {
 			s.Workouts = append(s.Workouts, w)
 		}
 	}
+	for _, x := range c.Cardio {
+		if i := slices.IndexFunc(s.Cardio, func(o store.Cardio) bool { return o.ID == x.ID }); i >= 0 {
+			s.Cardio[i] = x
+		} else {
+			s.Cardio = append(s.Cardio, x)
+		}
+	}
+	for _, x := range c.Weights {
+		if i := slices.IndexFunc(s.Weights, func(o store.Weight) bool { return o.Date == x.Date }); i >= 0 {
+			s.Weights[i] = x
+		} else {
+			s.Weights = append(s.Weights, x)
+		}
+	}
 	return s
 }
 
 func TestImportByHand(t *testing.T) {
 	p, all := build(t, example, state(), nil)
-	if len(p.Notes) != 1 || !strings.Contains(p.Notes[0], "Ausdauer (1)") {
+	if len(p.Notes) != 1 || !strings.Contains(p.Notes[0], `"schlaf"`) {
 		t.Errorf("Hinweise: %v", p.Notes)
 	}
 	if want := []Unknown{{Name: "Plank", Kind: training.KindTime, Workouts: 1}}; !reflect.DeepEqual(p.Unknown, want) {
@@ -139,6 +156,12 @@ func TestImportByHand(t *testing.T) {
 	if len(c.Exercises) != 1 || c.Exercises[0].ID != plank.ExerciseID || c.Exercises[0].Kind != training.KindTime {
 		t.Errorf("neue Übung: %+v", c.Exercises)
 	}
+	if len(c.Cardio) != 1 || *c.Cardio[0].DurationS != 1830 || *c.Cardio[0].DistanceM != 5200 || c.Cardio[0].AvgHR != nil || c.Cardio[0].Source != "import" {
+		t.Errorf("Ausdauer: %+v", c.Cardio)
+	}
+	if want := []store.Weight{{Date: "2030-01-07", WeightG: 80400, Source: "import"}}; !reflect.DeepEqual(c.Weights, want) {
+		t.Errorf("Gewicht: %+v", c.Weights)
+	}
 }
 
 func TestSecondImportFindsEverything(t *testing.T) {
@@ -151,8 +174,10 @@ func TestSecondImportFindsEverything(t *testing.T) {
 
 		// Die Zuordnung ist auch ohne Angabe noch bekannt.
 		p, _ = build(t, file, s, nil)
-		if len(p.Workouts) != 1 || p.Workouts[0].Status != StatusSame {
-			t.Errorf("%s: %+v", name, p.Workouts)
+		for _, e := range p.Entries {
+			if e.Status != StatusSame {
+				t.Errorf("%s: %+v", name, e)
+			}
 		}
 		if name == "CSV" && p.Unknown[0].Suggestion != uid(1) {
 			t.Errorf("Vorschlag: %+v", p.Unknown)
@@ -169,13 +194,13 @@ func TestChangedAndDeleted(t *testing.T) {
 	fixed = strings.Replace(fixed, `,
         { "name": "Plank", "sets": [{ "seconds": 45 }] }`, "", 1)
 	p, all = build(t, fixed, s, nil)
-	if p.Workouts[0].Status != StatusChanged {
-		t.Fatal(p.Workouts)
+	if p.Entries[0].Status != StatusChanged {
+		t.Fatal(p.Entries)
 	}
-	if c, ok := all.Select(true, map[string]Status{p.Workouts[0].ID: StatusNew}); ok {
+	if c, ok := all.Select(true, map[string]Status{p.Entries[0].Key: StatusNew}); ok {
 		t.Fatal("anderer Stand als in der Vorschau übernommen", c)
 	}
-	if c, ok := all.Select(true, nil); !ok || len(c.Workouts) != 0 {
+	if c, ok := all.Select(true, nil); !ok || len(c.Workouts)+len(c.Cardio)+len(c.Weights) != 0 {
 		t.Fatal("ohne Auswahl darf sich nichts ändern", c)
 	}
 	s = apply(s, choose(t, p, all))
@@ -184,19 +209,19 @@ func TestChangedAndDeleted(t *testing.T) {
 	}
 
 	s.Workouts[0].Deleted = true
-	if p, _ = build(t, fixed, s, nil); p.Workouts[0].Status != StatusDeleted {
-		t.Fatal(p.Workouts)
+	if p, _ = build(t, fixed, s, nil); p.Entries[0].Status != StatusDeleted {
+		t.Fatal(p.Entries)
 	}
 }
 
 func TestSameDayIsMarked(t *testing.T) {
 	s := state()
 	s.Workouts = []store.Workout{{ID: uid(50), Date: "2030-01-05", DayName: "Plan A"}}
-	if p, _ := build(t, example, s, nil); !p.Workouts[0].SameDay {
+	if p, _ := build(t, example, s, nil); !p.Entries[0].SameDay {
 		t.Error("möglicher doppelter Eintrag nicht markiert")
 	}
 	s.Workouts[0].Date = "2030-01-04"
-	if p, _ := build(t, example, s, nil); p.Workouts[0].SameDay {
+	if p, _ := build(t, example, s, nil); p.Entries[0].SameDay {
 		t.Error("anderer Tag markiert")
 	}
 }
@@ -226,6 +251,12 @@ func full() store.State {
 			}},
 		{ID: uid(200), DayName: "Frei", Date: "2030-01-19", Source: "import", ChangedAt: at, CreatedAt: end},
 	}
+	seconds, meters, avg, max := 1987, 5003, 141, 172
+	s.Cardio = []store.Cardio{
+		{ID: uid(300), Type: training.CardioRun, Date: "2030-01-18", StartedAt: &start, DurationS: &seconds, DistanceM: &meters, AvgHR: &avg, MaxHR: &max, Note: "=windig; kalt", Source: "manual", CreatedAt: start},
+		{ID: uid(301), Type: training.CardioSwim, Date: "2030-01-19", DistanceM: &meters, Source: "import", CreatedAt: end},
+	}
+	s.Weights = []store.Weight{{Date: "2030-01-17", WeightG: 80450, Source: "manual"}, {Date: "2030-01-18", WeightG: 80000, Source: "import"}}
 	return s
 }
 
@@ -248,7 +279,7 @@ func TestExportIntoEmptyAccount(t *testing.T) {
 	}
 	p, all = build(t, file, got, nil)
 	c := choose(t, p, all)
-	if len(c.Exercises)+len(c.Programs)+len(c.Workouts) != 0 {
+	if len(c.Exercises)+len(c.Programs)+len(c.Workouts)+len(c.Cardio)+len(c.Weights) != 0 {
 		t.Fatalf("zweiter Import ändert etwas: %+v", c)
 	}
 }
@@ -275,7 +306,7 @@ func TestExportOfSomeoneElse(t *testing.T) {
 		t.Fatal("Einheit nicht mehr verknüpft")
 	}
 	p, _, _ = Build(Parse([]byte(file), now), "otto", s, taken, nil, now)
-	for _, w := range p.Workouts {
+	for _, w := range p.Entries {
 		if w.Status != StatusSame {
 			t.Errorf("zweites Mal: %+v", w)
 		}
@@ -285,7 +316,7 @@ func TestExportOfSomeoneElse(t *testing.T) {
 func TestCSVRoundTrip(t *testing.T) {
 	var b bytes.Buffer
 	s := full()
-	if err := WriteCSV(&b, Export(s, now)); err != nil {
+	if err := WriteWorkouts(&b, Export(s, now)); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(b.String(), `;"'=Plank; ""lang""";`) || !strings.Contains(b.String(), ";81,25;9;") {
@@ -306,6 +337,77 @@ func TestCSVRoundTrip(t *testing.T) {
 				t.Errorf("Satz %+v, erwartet %+v", x, y)
 			}
 		}
+	}
+}
+
+// Ausdauer und Gewicht als CSV: hinaus, hinein, und beim zweiten Mal ist alles schon da.
+func TestBodyCSVRoundTrip(t *testing.T) {
+	s := full()
+	for name, write := range map[string]func(io.Writer, File) error{"Ausdauer": WriteCardio, "Gewicht": WriteWeight} {
+		var b bytes.Buffer
+		if err := write(&b, Export(s, now)); err != nil {
+			t.Fatal(err)
+		}
+		p, all := build(t, b.String(), store.State{}, nil)
+		c := choose(t, p, all)
+		if len(p.Entries) != 2 || len(p.Notes) != 0 {
+			t.Fatalf("%s: %+v", name, p)
+		}
+		if name == "Ausdauer" {
+			x, y := c.Cardio[0], s.Cardio[0]
+			if x.Type != y.Type || *x.DurationS != *y.DurationS || *x.DistanceM != *y.DistanceM || *x.AvgHR != *y.AvgHR || *x.MaxHR != *y.MaxHR || x.Note != y.Note {
+				t.Errorf("%+v", x)
+			}
+		} else if c.Weights[0].WeightG != 80450 {
+			t.Errorf("%+v", c.Weights)
+		}
+		p, _ = build(t, b.String(), apply(store.State{}, c), nil)
+		for _, e := range p.Entries {
+			if e.Status != StatusSame {
+				t.Errorf("%s, zweites Mal: %+v", name, e)
+			}
+		}
+	}
+}
+
+// Von Hand geschriebene Tabellen: deutsche Arten, Dauer auch als Uhrzeit.
+func TestCardioByHand(t *testing.T) {
+	file := "date;type;duration_min;distance_km\n5.1.2030;Laufband;32:30;5,2\n5.1.2030;Rad;1:05:00;\n6.1.2030;Laufen;;10\n5.1.2030;laufband;10,5;\n"
+	p, all := build(t, file, store.State{}, nil)
+	c := choose(t, p, all).Cardio
+	if len(c) != 4 || c[0].Type != training.CardioTreadmill || *c[0].DurationS != 1950 || *c[0].DistanceM != 5200 ||
+		c[1].Type != training.CardioBike || *c[1].DurationS != 3900 || c[1].DistanceM != nil || c[2].DurationS != nil || *c[3].DurationS != 630 || c[0].ID == c[3].ID {
+		t.Fatalf("%+v", c)
+	}
+}
+
+func TestBodyStatus(t *testing.T) {
+	s := full()
+	file := `{"format":"gymdeck","version":1,"cardio":[{"id":"` + uid(300) + `","date":"2030-01-18","type":"run","duration_min":40},{"date":"2030-01-19","type":"swim","distance_km":1}],
+"body_weight":[{"date":"2030-01-17","kg":79},{"date":"2030-01-18","kg":80},{"date":"2030-01-19","kg":81}]}`
+	statuses := func() (out []Status) {
+		p, _ := build(t, file, s, nil)
+		for _, e := range p.Entries {
+			out = append(out, e.Status)
+		}
+		return out
+	}
+	p, all := build(t, file, s, nil)
+	if want := []Status{StatusChanged, StatusNew, StatusChanged, StatusSame, StatusNew}; !reflect.DeepEqual(statuses(), want) || p.Entries[0].SameDay || !p.Entries[1].SameDay {
+		t.Fatalf("%+v", p.Entries)
+	}
+	// Was in der Datei fehlt, bleibt. Der Abgleich mit der Vorschau gilt auch hier.
+	if c, ok := all.Select(false, map[string]Status{uid(300): StatusChanged}); !ok || *c.Cardio[0].DurationS != 2400 || *c.Cardio[0].AvgHR != 141 || len(c.Weights) != 0 {
+		t.Fatalf("%+v", c)
+	}
+	for _, stale := range []map[string]Status{{uid(300): StatusNew}, {"2030-01-17": StatusNew}, {"2030-01-01": StatusNew}} {
+		if _, ok := all.Select(false, stale); ok {
+			t.Errorf("%v angenommen", stale)
+		}
+	}
+	s.Cardio[0].Deleted, s.Weights[0].Deleted = true, true
+	if got := statuses(); got[0] != StatusDeleted || got[2] != StatusDeleted {
+		t.Fatal(got)
 	}
 }
 
@@ -358,7 +460,16 @@ func TestProblemsHaveLines(t *testing.T) {
 		{"Stufe", `{"format":"gymdeck","version":1,"exercises":[{"name":"X","kind":"weight","step_kg":100.5}]}`, 1, "Gewichtsstufe"},
 		{"CSV-Spalte fehlt", "date;program_day;reps;set\n", 1, `"exercise" fehlt`},
 		{"CSV-Spalte unbekannt", "date,exercise,reps,puls\n", 1, `"puls"`},
-		{"CSV Körpergewicht", "date,kg\n2030-01-05,80\n", 1, "noch nicht"},
+		{"Ausdauer ohne Art", "{\"format\":\"gymdeck\",\"version\":1,\"cardio\":[\n{\"date\":\"2030-01-05\",\"duration_min\":30}]}", 2, "Unbekannte Art"},
+		{"Ausdauer leer", "{\"format\":\"gymdeck\",\"version\":1,\"cardio\":[\n{\"date\":\"2030-01-05\",\"type\":\"run\"}]}", 2, "Dauer oder Strecke fehlt"},
+		{"Ausdauer Dauer", "{\"format\":\"gymdeck\",\"version\":1,\"cardio\":[\n{\"date\":\"2030-01-05\",\"type\":\"run\",\"duration_min\":-3}]}", 2, "Dauer muss"},
+		{"Ausdauer Strecke", "{\"format\":\"gymdeck\",\"version\":1,\"cardio\":[\n{\"date\":\"2030-01-05\",\"type\":\"run\",\"distance_km\":5000}]}", 2, "Strecke muss"},
+		{"Ausdauer Puls", "{\"format\":\"gymdeck\",\"version\":1,\"cardio\":[\n{\"date\":\"2030-01-05\",\"type\":\"run\",\"duration_min\":3,\"avg_hr\":180,\"max_hr\":150}]}", 2, "über dem Höchstpuls"},
+		{"Gewicht doppelt", "date,kg\n2030-01-05,80\n2030-01-05,81\n", 3, "zwei Gewichte"},
+		{"Gewicht zu klein", "date,kg\n2030-01-05,8\n", 2, "zwischen 20 und 400"},
+		{"Gewicht fehlt", "date,kg\n2030-01-05,\n", 2, "zwischen 20 und 400"},
+		{"CSV-Dauer", "date,type,duration_min\n2030-01-05,run,1:75\n", 2, `"1:75"`},
+		{"CSV-Strecke", "date,type,duration_min,distance_km\n2030-01-05,run,30,weit\n", 2, "keine Strecke"},
 		{"CSV-Zeile kurz", "date,exercise,kg,reps\n2030-01-05,Beinpresse,50,8\n2030-01-05,Beinpresse\n", 3, "2 Spalten statt 4"},
 		{"CSV-Zahl", "date,exercise,kg,reps\n2030-01-05,Beinpresse,50,acht\n", 2, `"acht"`},
 		{"CSV-Gewicht", "date,exercise,kg,reps\n2030-01-05,Beinpresse,NaN,8\n", 2, `"NaN"`},
@@ -387,6 +498,8 @@ func TestMappingToMissingExercise(t *testing.T) {
 
 func FuzzParse(f *testing.F) {
 	f.Add(example)
+	f.Add("date;type;duration_min;distance_km;avg_hr\n5.1.2030;Laufen;32:30;5,2;140\n")
+	f.Add("date;kg\n5.1.2030;80,4\n")
 	f.Add("date;exercise;kg;reps\n5.1.2030;Beinpresse;52,5;12\n")
 	f.Add(`{"format":"gymdeck","version":1,"workouts":[null,{"exercises":[null,{"sets":[null]}]}],"programs":[null,{"days":[null]}],"exercises":[null]}`)
 	f.Fuzz(func(t *testing.T, file string) {

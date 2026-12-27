@@ -30,7 +30,7 @@ type Preview struct {
 	Unknown   []Unknown        `json:"unknown"`
 	Exercises []string         `json:"exercises"` // werden aus der Datei angelegt
 	Programs  []PreviewProgram `json:"programs"`
-	Workouts  []PreviewWorkout `json:"workouts"`
+	Entries   []Entry          `json:"entries"`
 }
 
 // Unknown ist eine Übung, die nur als Name in Trainings vorkommt. Man ordnet sie zu oder legt sie an.
@@ -46,15 +46,30 @@ type PreviewProgram struct {
 	Status Status `json:"status"`
 }
 
-type PreviewWorkout struct {
-	ID        string `json:"id"`
-	Date      string `json:"date"`
-	Name      string `json:"name"`
-	Exercises int    `json:"exercises"`
-	Sets      int    `json:"sets"`
-	Status    Status `json:"status"`
-	SameDay   bool   `json:"sameDay"` // an diesem Tag gibt es schon ein anderes Training, vielleicht dasselbe
+// Entry ist ein Training, eine Ausdauereinheit oder ein Körpergewicht in der Vorschau.
+type Entry struct {
+	Key     string    `json:"key"` // ID, beim Gewicht der Tag
+	Kind    EntryKind `json:"kind"`
+	Date    string    `json:"date"`
+	Status  Status    `json:"status"`
+	SameDay bool      `json:"sameDay"` // an diesem Tag gibt es schon etwas Ähnliches, vielleicht dasselbe
+
+	Name      string              `json:"name,omitempty"`
+	Exercises int                 `json:"exercises,omitempty"`
+	Sets      int                 `json:"sets,omitempty"`
+	Type      training.CardioType `json:"type,omitempty"`
+	DurationS *int                `json:"durationS,omitempty"`
+	DistanceM *int                `json:"distanceM,omitempty"`
+	WeightG   int                 `json:"weightG,omitempty"`
 }
+
+type EntryKind string
+
+const (
+	KindWorkout EntryKind = "workout"
+	KindCardio  EntryKind = "cardio"
+	KindWeight  EntryKind = "weight"
+)
 
 // builder rechnet aus der Datei und dem Stand des Benutzers alles aus. IDs, die in der Datei fehlen, entstehen aus dem
 // Inhalt. Deshalb erkennt ein zweiter Import dieselben Einträge wieder.
@@ -80,7 +95,7 @@ func Build(p *Parsed, userID string, s store.State, taken store.Taken, mapping m
 		Parsed: p, userID: userID, now: now, state: s,
 		exercises: map[string]store.Exercise{}, byID: map[string]store.Exercise{}, use: map[string]store.Exercise{}, days: map[string]string{},
 	}
-	b.preview = Preview{Notes: append([]string{}, p.Notes...), Unknown: []Unknown{}, Exercises: []string{}, Programs: []PreviewProgram{}, Workouts: []PreviewWorkout{}}
+	b.preview = Preview{Notes: append([]string{}, p.Notes...), Unknown: []Unknown{}, Exercises: []string{}, Programs: []PreviewProgram{}, Entries: []Entry{}}
 	out := &Import{}
 	if len(p.Problems) == 0 {
 		var err error
@@ -91,6 +106,8 @@ func Build(p *Parsed, userID string, s store.State, taken store.Taken, mapping m
 		b.matchExercises(mapping)
 		out.programs = b.matchPrograms()
 		out.workouts = b.matchWorkouts()
+		out.cardio = b.matchCardio()
+		out.weights = b.matchWeights()
 		out.exercises, out.preview = b.fresh, b.preview
 	}
 	b.preview.Problems = append([]Problem{}, p.Problems...)
@@ -107,6 +124,9 @@ func (b *builder) fileIDs() []string {
 	}
 	for _, w := range b.Workouts {
 		ids = append(ids, w.ID)
+	}
+	for _, c := range b.Cardio {
+		ids = append(ids, c.ID)
 	}
 	return ids
 }
@@ -150,6 +170,17 @@ func (b *builder) assignIDs() {
 		}
 	}
 	numbers := map[string]int{} // laufende Nummer am Tag
+	for i := range b.Cardio {
+		c := &b.Cardio[i]
+		if c.ID == "" {
+			key := c.Date + "\x00" + c.Type
+			numbers["cardio"+key]++
+			c.ID = b.derive("cardio", key, strconv.Itoa(numbers["cardio"+key]))
+			c.Source = "import"
+		} else if b.foreign[c.ID] {
+			c.ID = b.derive("cardio", c.ID)
+		}
+	}
 	for i := range b.Workouts {
 		w := &b.Workouts[i]
 		foreign := b.foreign[w.ID]
@@ -351,13 +382,87 @@ func (b *builder) matchWorkouts() []candidate {
 		old, known := existing[w.ID]
 		c := b.workout(w, old, known)
 		c.CreatedAt = b.created(w.Created, i, len(b.Workouts))
-		row := PreviewWorkout{ID: w.ID, Date: w.Date, Name: w.ProgramDay, Exercises: len(w.Exercises), Status: c.status}
+		row := Entry{Key: w.ID, Kind: KindWorkout, Date: w.Date, Name: w.ProgramDay, Exercises: len(w.Exercises), Status: c.status}
 		for _, e := range w.Exercises {
 			row.Sets += len(e.Sets)
 		}
 		row.SameDay = c.status == StatusNew && slices.ContainsFunc(onDay[w.Date], func(id string) bool { return !inFile[id] })
-		b.preview.Workouts = append(b.preview.Workouts, row)
+		b.preview.Entries = append(b.preview.Entries, row)
 		out = append(out, c)
+	}
+	return out
+}
+
+type cardioCandidate struct {
+	store.Cardio
+	status Status
+}
+
+func (b *builder) matchCardio() []cardioCandidate {
+	existing := map[string]store.Cardio{}
+	inFile := map[string]bool{}
+	for _, c := range b.state.Cardio {
+		existing[c.ID] = c
+	}
+	for _, c := range b.Cardio {
+		inFile[c.ID] = true
+	}
+	var out []cardioCandidate
+	for i, c := range b.Cardio {
+		old, known := existing[c.ID]
+		x := cardioCandidate{status: StatusNew, Cardio: store.Cardio{
+			ID: c.ID, Type: training.CardioType(c.Type), Date: c.Date, Note: c.Note, Source: c.Source, CreatedAt: b.created(c.Created, i, len(b.Cardio)),
+			// Was in der Datei fehlt, bleibt, wie es ist.
+			StartedAt: cmp.Or(c.start, old.StartedAt), DurationS: cmp.Or(c.seconds(), old.DurationS), DistanceM: cmp.Or((*int)(c.DistanceKm), old.DistanceM),
+			AvgHR: cmp.Or(c.AvgHR, old.AvgHR), MaxHR: cmp.Or(c.MaxHR, old.MaxHR),
+		}}
+		switch {
+		case known && old.Deleted:
+			x.status = StatusDeleted
+		case known && x.Type == old.Type && x.Date == old.Date && x.Note == old.Note && sameTime(x.StartedAt, old.StartedAt) &&
+			same(x.DurationS, old.DurationS) && same(x.DistanceM, old.DistanceM) && same(x.AvgHR, old.AvgHR) && same(x.MaxHR, old.MaxHR):
+			x.status = StatusSame
+		case known:
+			x.status = StatusChanged
+		}
+		b.preview.Entries = append(b.preview.Entries, Entry{
+			Key: c.ID, Kind: KindCardio, Date: c.Date, Status: x.status, Type: x.Type, DurationS: x.DurationS, DistanceM: x.DistanceM,
+			SameDay: x.status == StatusNew && slices.ContainsFunc(b.state.Cardio, func(o store.Cardio) bool {
+				return !o.Deleted && o.Date == c.Date && o.Type == x.Type && !inFile[o.ID]
+			}),
+		})
+		out = append(out, x)
+	}
+	return out
+}
+
+func same(a, b *int) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+
+type weightCandidate struct {
+	store.Weight
+	status Status
+}
+
+func (b *builder) matchWeights() []weightCandidate {
+	existing := map[string]store.Weight{}
+	for _, w := range b.state.Weights {
+		existing[w.Date] = w
+	}
+	var out []weightCandidate
+	for _, w := range b.BodyWeight {
+		x := weightCandidate{store.Weight{Date: w.Date, WeightG: int(w.Kg), Source: cmp.Or(w.Source, "import")}, StatusNew}
+		if old, known := existing[w.Date]; known {
+			switch {
+			case old.Deleted:
+				x.status = StatusDeleted
+			case old.WeightG == x.WeightG:
+				x.status = StatusSame
+			default:
+				x.status = StatusChanged
+			}
+		}
+		b.preview.Entries = append(b.preview.Entries, Entry{Key: w.Date, Kind: KindWeight, Date: w.Date, Status: x.status, WeightG: x.WeightG})
+		out = append(out, x)
 	}
 	return out
 }
@@ -512,23 +617,28 @@ type Import struct {
 	exercises []store.Exercise
 	programs  []store.Program
 	workouts  []candidate
+	cardio    []cardioCandidate
+	weights   []weightCandidate
 	preview   Preview
 }
 
 // Select liefert die Änderungen. ok ist false, wenn der Stand nicht mehr der aus der Vorschau ist.
-func (x *Import) Select(programs bool, workouts map[string]Status) (c *store.Changes, ok bool) {
+// entries nennt je Eintrag den Status aus der Vorschau.
+func (x *Import) Select(programs bool, entries map[string]Status) (c *store.Changes, ok bool) {
 	c = &store.Changes{}
 	needed := map[string]bool{}
-	left := len(workouts)
-	for _, w := range x.workouts {
-		status, chosen := workouts[w.ID]
+	left, stale := len(entries), false
+	take := func(key string, status Status) bool {
+		wanted, chosen := entries[key]
 		if !chosen {
-			continue
+			return false
 		}
-		if left--; status != w.status {
-			return nil, false
-		}
-		if status == StatusSame {
+		left--
+		stale = stale || wanted != status
+		return status != StatusSame
+	}
+	for _, w := range x.workouts {
+		if !take(w.ID, w.status) {
 			continue
 		}
 		for _, id := range w.needs {
@@ -536,7 +646,17 @@ func (x *Import) Select(programs bool, workouts map[string]Status) (c *store.Cha
 		}
 		c.Workouts = append(c.Workouts, w.Workout)
 	}
-	if left != 0 {
+	for _, w := range x.cardio {
+		if take(w.ID, w.status) {
+			c.Cardio = append(c.Cardio, w.Cardio)
+		}
+	}
+	for _, w := range x.weights {
+		if take(w.Date, w.status) {
+			c.Weights = append(c.Weights, w.Weight)
+		}
+	}
+	if stale || left != 0 {
 		return nil, false
 	}
 	if programs {

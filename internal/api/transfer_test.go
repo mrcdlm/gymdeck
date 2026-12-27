@@ -67,12 +67,12 @@ func (d *device) previewOf(file string) transfer.Preview {
 func (d *device) importAll(file string) map[string]any {
 	d.t.Helper()
 	pick := map[string]transfer.Status{}
-	for _, w := range d.previewOf(file).Workouts {
+	for _, w := range d.previewOf(file).Entries {
 		if w.Status != transfer.StatusSame {
-			pick[w.ID] = w.Status
+			pick[w.Key] = w.Status
 		}
 	}
-	return d.upload("/api/import", file, importOptions{Programs: true, Workouts: pick}, 200)
+	return d.upload("/api/import", file, importOptions{Programs: true, Entries: pick}, 200)
 }
 
 var exportedAt = regexp.MustCompile(`"exported_at": "[^"]*"`)
@@ -91,13 +91,19 @@ func TestExportAndImport(t *testing.T) {
 	gone := train(o, 300, "2026-01-13", 5, 1)
 	gone.Deleted = true
 	old.put("/api/workouts/"+uid(300), gone, 204)
+	old.put("/api/cardio/"+uid(400), json.RawMessage(run), 204)
+	old.put("/api/cardio/"+uid(401), json.RawMessage(run), 204)
+	old.do("DELETE", "/api/cardio/"+uid(401), "", 204)
+	old.do("PUT", "/api/body-weight/2026-01-05", `{"weightG":80400}`, 204)
+	old.do("PUT", "/api/body-weight/2026-01-06", `{"weightG":99900}`, 204)
+	old.do("DELETE", "/api/body-weight/2026-01-06", "", 204)
 	file := old.download("/api/export/gymdeck.json")
-	if strings.Contains(file, uid(300)) {
+	if strings.Contains(file, uid(401)) || strings.Contains(file, "99.9") || strings.Contains(file, uid(300)) {
 		t.Error("Gelöschtes im Export")
 	}
 
 	fresh := newApp(t).setup()
-	if got := fresh.importAll(file); got["workouts"] != 2.0 || got["programs"] != 1.0 || got["exercises"] != 14.0 {
+	if got := fresh.importAll(file); got["workouts"] != 2.0 || got["programs"] != 1.0 || got["exercises"] != 14.0 || got["cardio"] != 1.0 || got["weights"] != 1.0 {
 		t.Fatal(got)
 	}
 	if fresh.state() != old.state() {
@@ -107,7 +113,7 @@ func TestExportAndImport(t *testing.T) {
 	if !reflect.DeepEqual(a.Goals, b.Goals) || a.NextDayID != b.NextDayID || !reflect.DeepEqual(a.Last, b.Last) {
 		t.Fatalf("Ziele oder nächste Einheit weichen ab: %v %v", a, b)
 	}
-	if got := fresh.importAll(file); got["workouts"] != 0.0 || got["programs"] != 0.0 || got["exercises"] != 0.0 {
+	if got := fresh.importAll(file); got["workouts"] != 0.0 || got["programs"] != 0.0 || got["exercises"] != 0.0 || got["cardio"] != 0.0 || got["weights"] != 0.0 {
 		t.Fatal("zweiter Import ändert etwas:", got)
 	}
 	if fresh.state() != old.state() {
@@ -121,7 +127,7 @@ func TestExportAndImport(t *testing.T) {
 	if n := len(max.overview().Workouts); n != 2 {
 		t.Fatal(n)
 	}
-	if got := max.importAll(file); got["workouts"] != 0.0 {
+	if got := max.importAll(file); got["workouts"] != 0.0 || got["cardio"] != 0.0 || got["weights"] != 0.0 {
 		t.Fatal(got)
 	}
 	if old.state() != before {
@@ -146,11 +152,11 @@ func TestImportOverwritesOnlyWhatIsChosen(t *testing.T) {
 	d.put("/api/workouts/"+uid(100), train(o, 100, "2026-01-05", 9, 8, 8, 8, 8), 204)
 	d.put("/api/workouts/"+uid(200), train(o, 200, "2026-01-12", 9, 10), 204)
 	p := d.previewOf(file)
-	if p.Workouts[0].Status != transfer.StatusChanged || p.Workouts[1].Status != transfer.StatusChanged {
-		t.Fatal(p.Workouts)
+	if p.Entries[0].Status != transfer.StatusChanged || p.Entries[1].Status != transfer.StatusChanged {
+		t.Fatal(p.Entries)
 	}
 	pick := map[string]transfer.Status{uid(100): transfer.StatusChanged}
-	d.upload("/api/import", file, importOptions{Workouts: pick}, 200)
+	d.upload("/api/import", file, importOptions{Entries: pick}, 200)
 	values := map[string][]int{}
 	for _, w := range d.overview().Workouts {
 		for _, s := range w.Exercises[0].Done {
@@ -161,13 +167,13 @@ func TestImportOverwritesOnlyWhatIsChosen(t *testing.T) {
 		t.Fatal(values)
 	}
 	// Inzwischen ist es gleich: Die alte Vorschau gilt nicht mehr.
-	d.upload("/api/import", file, importOptions{Workouts: pick}, 409)
-	d.upload("/api/import", file, importOptions{Workouts: map[string]transfer.Status{uid(999): transfer.StatusNew}}, 409)
+	d.upload("/api/import", file, importOptions{Entries: pick}, 409)
+	d.upload("/api/import", file, importOptions{Entries: map[string]transfer.Status{uid(999): transfer.StatusNew}}, 409)
 
 	// Ein Gerät mit älterer Änderung überschreibt den Import nicht.
 	d.put("/api/workouts/"+uid(100), train(o, 100, "2026-01-05", 9, 8, 8, 8, 8), 204)
-	if p := d.previewOf(file); p.Workouts[0].Status != transfer.StatusSame {
-		t.Fatal(p.Workouts[0])
+	if p := d.previewOf(file); p.Entries[0].Status != transfer.StatusSame {
+		t.Fatal(p.Entries[0])
 	}
 }
 
@@ -187,10 +193,10 @@ func TestImportIsAllOrNothing(t *testing.T) {
 	stolen := `{"format":"gymdeck","version":1,"workouts":[{"date":"2026-01-06","exercises":[{"name":"Neu","sets":[{"kg":40,"reps":10}]}]},` +
 		strings.Replace(good, "2026-01-05", "2026-01-08", 1) + `]}`
 	pick := map[string]transfer.Status{}
-	for _, w := range d.previewOf(stolen).Workouts {
-		pick[w.ID] = w.Status
+	for _, w := range d.previewOf(stolen).Entries {
+		pick[w.Key] = w.Status
 	}
-	d.upload("/api/import", stolen, importOptions{Workouts: pick}, 409)
+	d.upload("/api/import", stolen, importOptions{Entries: pick}, 409)
 	if d.state() != before {
 		t.Fatal("gescheiterter Import hat etwas hinterlassen")
 	}
@@ -205,14 +211,16 @@ func TestImportLimitsAndLog(t *testing.T) {
 	d.do("PUT", "/api/exercises/"+uid(1), `{"name":"`+strings.Repeat("x", maxBody)+`"}`, 413) // sonst gilt die alte Grenze
 	d.upload("/api/import", `{"format":"gymdeck","version":1}`, map[string]any{"fremd": 1}, 400)
 
-	d.importAll(`{"format":"gymdeck","version":1,"workouts":[{"date":"2026-01-05","note":"streng geheim","exercises":[{"name":"Geheimübung","sets":[{"kg":47.5,"reps":13}]}]}]}`)
-	d.download("/api/export/workouts.csv")
+	d.importAll(`{"format":"gymdeck","version":1,"workouts":[{"date":"2026-01-05","note":"streng geheim","exercises":[{"name":"Geheimübung","sets":[{"kg":47.5,"reps":13}]}]}],"cardio":[{"date":"2026-01-05","type":"run","duration_min":47.5}],"body_weight":[{"date":"2026-01-05","kg":47.5}]}`)
+	for _, file := range []string{"workouts", "cardio", "body_weight"} {
+		d.download("/api/export/" + file + ".csv")
+	}
 	for _, secret := range []string{"geheim", "Geheim", "47.5", "47500"} {
 		if strings.Contains(a.log.String(), secret) {
 			t.Errorf("%q steht im Log", secret)
 		}
 	}
-	for _, e := range []string{"GET /api/export/gymdeck.json", "GET /api/export/workouts.csv", "POST /api/import/preview", "POST /api/import"} {
+	for _, e := range []string{"GET /api/export/gymdeck.json", "GET /api/export/workouts.csv", "GET /api/export/cardio.csv", "GET /api/export/body_weight.csv", "POST /api/import/preview", "POST /api/import"} {
 		method, path, _ := strings.Cut(e, " ")
 		(&device{app: a}).do(method, path, "", 401)
 	}
