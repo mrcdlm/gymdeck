@@ -218,12 +218,14 @@ func TestImportLimitsAndLog(t *testing.T) {
 	}
 }
 
-// Zehn Jahre Training müssen in vertretbarer Zeit und innerhalb der Grenze durchgehen.
+// Der eigene Export muss auch nach 20 Jahren noch durch den Import passen. Gemessen wird an zwei Jahren und ohne
+// Zeitlimit: Mit -race läuft die Datenbank etwa 20-mal langsamer.
 func TestImportOfManyYears(t *testing.T) {
+	const perYear, years = 150, 2
 	f := transfer.File{Format: "gymdeck", Version: 1}
 	reps, kg := 10, transfer.Kg(52500)
 	first := time.Date(2016, 1, 1, 0, 0, 0, 0, time.UTC)
-	for i := range 1500 {
+	for i := range perYear * years {
 		w := transfer.Workout{Date: first.AddDate(0, 0, 2*i).Format(time.DateOnly), ProgramDay: "Plan A"}
 		for e := range 6 {
 			x := transfer.WorkoutExercise{Name: fmt.Sprintf("Übung %d", e)}
@@ -236,17 +238,10 @@ func TestImportOfManyYears(t *testing.T) {
 	}
 	b, _ := json.Marshal(f)
 	d := newApp(t).setup()
-	start := time.Now()
-	if got := d.importAll(string(b)); got["workouts"] != 1500.0 {
+	if got := d.importAll(string(b)); got["workouts"] != float64(perYear*years) {
 		t.Fatal(got)
 	}
-	took := time.Since(start)
-	export := d.download("/api/export/gymdeck.json")
-	t.Logf("Import %s, Export %.1f MB", took.Round(time.Millisecond), float64(len(export))/(1<<20))
-	if len(export) > maxImport {
-		t.Error("der eigene Export passt nicht mehr durch den Import")
-	}
-	if took > 30*time.Second {
-		t.Errorf("Import dauert %s", took)
+	if size := len(d.download("/api/export/gymdeck.json")) / years; 20*size > maxImport {
+		t.Errorf("der Export wächst um %d KB im Jahr und passt nach 20 Jahren nicht mehr durch den Import", size>>10)
 	}
 }
