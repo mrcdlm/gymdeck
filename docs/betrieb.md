@@ -35,8 +35,11 @@ Ein Runner in Forgejo ist nicht nötig. Tags immer zusammen mit `main` pushen, d
 git push origin main v0.1.0
 ```
 
-Ein Tag allein löst den Mirror nicht aus: Er käme erst mit dem 8-Stunden-Takt oder dem nächsten Commit bei GitHub an.
-Ist das passiert, hilft *Jetzt synchronisieren* beim Push-Mirror in Forgejo.
+**Kommt ein Tag nicht bei GitHub an:** Bei v0.5.0 wurde der Tag einzeln nach `main` gepusht und kam erst nach mehreren Minuten an, ein
+Commit danach ebenso. Die Ursache ist nicht geklärt. Also:
+1. Etwa 5 Minuten warten, dann `git ls-remote --tags https://github.com/mrcdlm/gymdeck.git` prüfen.
+2. Fehlt der Tag, in Forgejo beim Push-Mirror *Jetzt synchronisieren* anklicken. Dort stehen auch Fehler, z. B. ein abgelaufener Token.
+3. Erst wenn der Release-Lauf auf GitHub grün ist, gibt es das Image und die neue Version lässt sich einspielen.
 
 ## 2. Image auf ghcr.io
 GitHub → Packages → gymdeck → Package settings → *Change visibility* → **Public**. Danach braucht docker02 keinen Token.

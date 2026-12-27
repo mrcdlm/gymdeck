@@ -144,10 +144,14 @@ In `cardio.csv` geht `type` auch auf Deutsch (Laufen, Laufband, Rad, Schwimmen, 
 CSV kennt keine IDs und keine Vorgaben, zum Sichern und Wiederherstellen ist JSON da. Der Export passt für ein deutsches Excel
 (Semikolon, Dezimalkomma). Text, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein `'` davor, damit Excel ihn nicht als Formel ausführt.
 
-### Umzug der alten Daten (Phase 3)
-Die Daten seit dem 08.12.2026 liegen in einer ausfüllbaren PDF. Geplanter Weg: Formularfelder einmalig auslesen, in das
-JSON-Format übertragen, in der Vorschau gegen die PDF prüfen, importieren. gymdeck selbst liest keine PDFs.
-**PDF und JSON mit echten Werten kommen nie ins Repo.** Die PDF bis nach der Prüfung aufheben.
+### Umzug der alten Daten (erledigt am 27.12.2026)
+Die Daten seit dem 08.12.2026 kamen aus einer ausfüllbaren PDF und einem Screenshot der Waage-App. Sie wurden einmalig in das JSON-Format
+übertragen und über die Vorschau importiert. gymdeck selbst liest keine PDFs. Falls so etwas noch einmal nötig ist:
+- Zuerst im eigenen Konto die Startvorlage übernehmen. Sonst gelten alle Übungen als unbekannt und würden ohne Muskelgruppen angelegt.
+- Nicht mit dem Konto für die Verwaltung importieren, jedes Konto hat eigene Daten.
+- Den Aufbau der Datei vorher mit erfundenen Werten testen.
+
+**PDF und JSON mit echten Werten kommen nie ins Repo.**
 
 ## Quellen
 - [Health Auto Export: REST API](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api/),

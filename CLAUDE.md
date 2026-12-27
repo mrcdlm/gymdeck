@@ -10,13 +10,24 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
-**Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
-Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut, das Sicherheits-Review ist gemacht (27.12.2026).
-Pocket ID ist noch nicht eingerichtet, der Login-Test damit am iPhone fehlt noch. Phase 2 ist gebaut und läuft auf docker02.
-Phase 3 ist fertig: Export und Import mit Vorschau (`/daten`), die alten Daten sind übernommen (27.12.2026).
-Aus Phase 4 vorgezogen, weil die PDF beides enthält: Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand, samt Export und Import.
-Es fehlen Health Auto Export, die Dubletten-Regel zwischen Quellen und die Trendlinie (Phase 5).
-0.5.0 ordnet die Oberfläche neu und zieht aus Phase 5 Übersicht, Kalender und Gewichtsverlauf vor. Es fehlen 1RM, Volumen und Heatmap (0.6.0).
+## Stand (27.12.2026)
+**v0.5.0** ist veröffentlicht und läuft auf docker02.
+
+| Phase | Stand | Offen |
+|---|---|---|
+| 0 Grundgerüst | läuft auf docker02 | Test der nächtlichen Patches samt Rollback, auf später verschoben |
+| 1 Login | gebaut, Sicherheits-Review gemacht | Pocket ID einrichten und den Login damit am iPhone testen |
+| 2 Training | fertig | – |
+| 3 Import/Export | fertig, alte Daten übernommen | – |
+| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0) | Health Auto Export, Dubletten-Regel zwischen Quellen |
+| 5 Auswertung | Übersicht, Kalender (`/fortschritt`), Gewichtsverlauf (0.5.0) | 1RM, Volumen, Heatmap, Trendlinie beim Gewicht |
+| 6 Garmin | – | wartet auf eine Garmin-Uhr |
+
+**Geplante Reihenfolge:**
+1. **0.6.0 Auswertung:** Kraftverlauf je Übung, Volumen, Muskel-Heatmap, Trendlinie. Unter „Fortschritt“, das Wichtigste auch auf der Übersicht.
+2. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
+   Bis dahin ist gymdeck nur im Heimnetz erreichbar.
+3. **Health Auto Export** (Rest von Phase 4).
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -121,7 +132,8 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
   Ziele sind Vorschläge und überschreibbar. Übungen auf Zeit steigern um 5 s statt um 1 Wdh.
 - **Gewichtstrend:** Hauptwert ist der Durchschnitt der Woche (Mo–So). Trendlinie: lineare Regression über die
   Wochenmittel, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
-- **Kalender:** Gym, Ausdauer, beides, Pause, heute.
+- **Kalender:** Gym, Ausdauer, beides, Pause, heute. Ein Training ohne Arbeitssatz zählt nicht. `GET /api/calendar?from=&to=`
+  liefert höchstens 62 Tage. Trainings, die nur auf dem Gerät liegen, ergänzt das Frontend.
 
 **Testfälle (erfundene Werte):**
 - 90 kg × 10 → 1RM 120 kg.
@@ -207,6 +219,9 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
 - Die Übersicht zeigt, wie es läuft und was ansteht. Alle Ziele stehen nur unter Training.
 - Listen: Die ganze Zeile ist antippbar (`.tap`), keine Knöpfe wie „Öffnen“ je Zeile. Löschen geht erst nach dem Öffnen.
 - Am Desktop stehen Karten nebeneinander (`.columns`), Unterseiten bleiben schmal.
+- Die Ansicht zum Eintragen der Sätze (`Workout.svelte`, `Sets.svelte`) hat sich bewährt und bleibt, wie sie ist.
+- Klassen in `app.css` gelten überall. Vor einem neuen Namen prüfen, ob ihn schon eine Komponente nutzt (z. B. `.row` in `Sets.svelte`).
+- Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen. Die Tests prüfen Breite und Größen, nicht das Aussehen.
 - Gym ist ein Quadrat, Ausdauer ein Kreis (`Marks.svelte`), damit es auch ohne Farben geht.
 
 ## Befehle
@@ -226,6 +241,8 @@ Go und Node liegen unter `~/.local`. Docker gibt es im Code Server nicht: Das Im
 - `release.yml`: nur Tag `vX.Y.Z`. Alle Tests, dann Image `ghcr.io/mrcdlm/gymdeck` als `X.Y.Z` und `X.Y`. **Kein `latest`, kein `main`.**
   Bricht ab, wenn ein Patch-Tag Migrationen ändert.
 - Actions auf Commit-SHA festnageln.
+- **Tag und `main` immer zusammen pushen:** `git push --atomic origin main vX.Y.Z`. Vorher lokal alles testen, `release.yml` testet selbst noch einmal.
+  Danach prüfen, ob der Tag auf GitHub liegt und das Image existiert (siehe docs/betrieb.md).
 - Patches installiert docker02 nachts selbst, neue Minor-Versionen kommen von Hand über Arcane.
 
 ## Arbeitsweise
