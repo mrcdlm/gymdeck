@@ -12,6 +12,10 @@
   let opened = $state('')
   let error = $state('')
   let busy = $state(false)
+  let confirm = $state(false)
+
+  /** Stand auf dem Server, fehlt bei einem neuen Programm. */
+  const saved = $derived(gym.overview?.programs.find((p) => p.id === draft.id))
 
   const kindOf = (id: string) => gym.exercise(id)?.kind ?? 'weight'
   const nameOf = (id: string) => gym.exercise(id)?.name ?? 'Unbekannte Übung'
@@ -50,17 +54,49 @@
       error = `${nameOf(flipped.exerciseId)}: Die Untergrenze liegt über der Obergrenze.`
       return
     }
+    const { id, ...body } = $state.snapshot(draft)
+    await run(async () => {
+      await manage('PUT', `/programs/${id}`, body)
+      close()
+    })
+  }
+
+  async function run(task: () => Promise<unknown>) {
+    error = ''
     busy = true
     try {
-      const { id, ...body } = $state.snapshot(draft)
-      await manage('PUT', `/programs/${id}`, body)
-      gym.draft = null
-      scrollTo(0, 0)
+      await task()
     } catch (err) {
       error = message(err)
     } finally {
       busy = false
     }
+  }
+
+  function close() {
+    gym.draft = null
+    scrollTo(0, 0)
+  }
+
+  /** Weiter geht es mit der Kopie, auch mit noch nicht gespeicherten Änderungen. Das Original bleibt, wie es gespeichert ist. */
+  function copy() {
+    const p = $state.snapshot(draft)
+    const days = p.days.map((d) => ({ ...d, id: newId(), exercises: d.exercises.map((e) => ({ ...e, id: newId() })) }))
+    gym.draft = { ...p, id: newId(), name: `${p.name} (Kopie)`.slice(0, 80), active: false, days }
+    scrollTo(0, 0)
+  }
+
+  const activate = () => run(() => manage('POST', `/programs/${draft.id}/activate`))
+
+  async function remove() {
+    if (!confirm) {
+      confirm = true
+      return
+    }
+    await run(async () => {
+      await manage('DELETE', `/programs/${draft.id}`)
+      close()
+    })
   }
 </script>
 
@@ -144,6 +180,17 @@
     <button onclick={() => (gym.draft = null)} disabled={busy}>Verwerfen</button>
   </div>
 </section>
+
+{#if saved}
+  <section class="glass card" aria-label="Programm verwalten">
+    <div class="buttons">
+      {#if !saved.active}<button onclick={activate} disabled={busy}>Aktivieren</button>{/if}
+      <button onclick={copy} disabled={busy}>Programm kopieren</button>
+      <button class={{ danger: confirm }} onclick={remove} disabled={busy}>{confirm ? 'Wirklich löschen' : 'Programm löschen'}</button>
+    </div>
+    <small>Trainings bleiben erhalten, auch wenn du das Programm löschst.</small>
+  </section>
+{/if}
 
 <style>
   .edit {

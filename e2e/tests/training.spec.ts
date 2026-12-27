@@ -106,7 +106,7 @@ test('Supersatz wechselt ohne Pause, „nur heute“ ändert den Plan nicht', as
   await page.getByRole('button', { name: 'Training abschließen' }).tap()
 
   await page.goto('/plaene')
-  await page.getByRole('group', { name: 'Ganzkörper' }).getByRole('button', { name: 'Bearbeiten' }).tap()
+  await page.getByRole('button', { name: 'Ganzkörper öffnen' }).tap()
   const day = page.getByRole('region', { name: 'Plan B' })
   await expect(day.getByRole('listitem')).toHaveCount(7)
   await expect(day).toContainText('Beinstrecker')
@@ -133,7 +133,7 @@ test('Plan und Übungen bearbeiten', async ({ browser, page: admin }, info) => {
   await exercises.getByRole('button', { name: 'Löschen' }).tap()
   await expect(exercises.getByRole('alert')).toContainText('steht noch in einem Plan')
 
-  await page.getByRole('group', { name: 'Ganzkörper' }).getByRole('button', { name: 'Bearbeiten' }).tap()
+  await page.getByRole('button', { name: 'Ganzkörper öffnen' }).tap()
   const day = page.getByRole('region', { name: 'Plan A' })
   await day.getByLabel('Übung hinzufügen').selectOption('Wadenheben')
   await day.getByLabel('Sätze').fill('4')
@@ -158,6 +158,39 @@ test('Plan und Übungen bearbeiten', async ({ browser, page: admin }, info) => {
   await page.context().close()
 })
 
+test('Programme: öffnen, kopieren, aktivieren, löschen', async ({ browser, page: admin }, info) => {
+  const page = await newUser(browser, admin, info, 'Programme')
+  await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
+  await expect(page.getByRole('button', { name: 'Plan A starten' })).toBeVisible()
+  await page.goto('/plaene')
+  const programs = page.getByRole('region', { name: 'Programme' })
+  await expect(programs.getByRole('listitem')).toHaveText(/Ganzkörper\s*Plan A, Plan B\s*Aktiv/)
+  await expectFits(page)
+  await page.setViewportSize({ width: 393, height: 852 })
+  await page.screenshot({ path: `test-results/${info.project.name}-Programme.png` })
+
+  await programs.getByRole('button', { name: 'Ganzkörper öffnen' }).tap()
+  const manage = page.getByRole('region', { name: 'Programm verwalten' })
+  await expect(manage.getByRole('button', { name: 'Aktivieren' })).toHaveCount(0)
+  await expectFits(page)
+  await manage.getByRole('button', { name: 'Programm kopieren' }).tap()
+  await expect(page.getByLabel('Name des Programms')).toHaveValue('Ganzkörper (Kopie)')
+  await expect(manage).toHaveCount(0) // noch nicht gespeichert
+  await page.getByRole('button', { name: 'Speichern' }).tap()
+  await expect(programs.getByRole('listitem')).toHaveCount(2)
+
+  await programs.getByRole('button', { name: 'Ganzkörper (Kopie) öffnen' }).tap()
+  await manage.getByRole('button', { name: 'Aktivieren' }).tap()
+  await expect(manage.getByRole('button', { name: 'Aktivieren' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Verwerfen' }).tap()
+  await expect(programs.getByRole('listitem').filter({ hasText: 'Aktiv' })).toContainText('Ganzkörper (Kopie)')
+  await programs.getByRole('button', { name: 'Ganzkörper öffnen' }).tap()
+  await manage.getByRole('button', { name: 'Programm löschen' }).tap()
+  await manage.getByRole('button', { name: 'Wirklich löschen' }).tap()
+  await expect(programs.getByRole('listitem')).toHaveCount(1)
+  await page.context().close()
+})
+
 test('Bildschirme fürs Training passen aufs iPhone', async ({ browser, page: admin }, info) => {
   const page = await newUser(browser, admin, info, 'Breite')
   await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
@@ -169,7 +202,7 @@ test('Bildschirme fürs Training passen aufs iPhone', async ({ browser, page: ad
   await check()
   await page.screenshot({ path: `test-results/${info.project.name}-Start.png`, fullPage: true })
   await page.goto('/plaene')
-  await page.getByRole('group', { name: 'Ganzkörper' }).getByRole('button', { name: 'Bearbeiten' }).tap()
+  await page.getByRole('button', { name: 'Ganzkörper öffnen' }).tap()
   await page.getByRole('button', { name: 'Beinpresse Füße tief ändern' }).tap()
   await check()
   await page.goto('/training')

@@ -244,8 +244,9 @@ p.notice {
   border-top: 1px solid var(--glass-border);
 }
 
+/* Mit Grundbreite: Wird es daneben eng, rutschen die Knöpfe in die nächste Zeile. */
 .rows > li > span {
-  flex: 1;
+  flex: 1 1 140px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
