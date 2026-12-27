@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { expectFits, newUser } from './helpers'
 
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
-const waiting = (page: Page) => page.getByText('nur auf diesem Gerät')
+const waiting = (page: Page) => page.getByText(/nur auf diesem Gerät|gespeichert/)
 
 /** Erledigt den nächsten Satz, auf Wunsch mit eigenem Gewicht und eigener Zahl. */
 async function set(page: Page, kg?: string, value?: string) {

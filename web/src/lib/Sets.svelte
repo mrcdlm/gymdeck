@@ -170,7 +170,15 @@
   {/each}
 
   <p class="error" role="alert">{problem}</p>
-  {#if waiting}<p class="note">{waiting === 1 ? '1 Satz ist' : `${waiting} Sätze sind`} nur auf diesem Gerät.</p>{/if}
+  {#if waiting}
+    <p class="note">
+      {#if gym.storage === 'saved'}
+        {waiting === 1 ? '1 Satz ist' : `${waiting} Sätze sind`} nur auf diesem Gerät.
+      {:else}
+        {gym.storage === 'saving' ? 'Wird gespeichert …' : 'Noch nicht gespeichert.'}
+      {/if}
+    </p>
+  {/if}
   {#if !warmup && workingSets(item).length === 0}
     <button class="extra" onclick={() => (warmup = true)}>Aufwärmsatz davor</button>
   {:else if warmup}

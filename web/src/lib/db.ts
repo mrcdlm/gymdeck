@@ -75,19 +75,17 @@ export const load = (user: string) =>
     return () => ({ overview: overview.result ?? null, entries: entries.result })
   })
 
-export const saveEntry = (user: string, entry: Entry) =>
+/** Schreibt in einem Schritt: all ersetzt den ganzen Stand, entries kommen danach einzeln dazu. */
+export const save = (user: string, all: Saved | null, entries: Entry[]) =>
   transaction(user, 'readwrite', (tx) => {
-    tx.objectStore('workouts').put(entry)
-    return () => undefined
-  })
-
-/** Ersetzt den ganzen Stand in einem Schritt. */
-export const saveAll = (user: string, { overview, entries }: Saved) =>
-  transaction(user, 'readwrite', (tx) => {
-    tx.objectStore('state').put(overview, 'overview')
     const workouts = tx.objectStore('workouts')
-    workouts.clear()
-    for (const e of entries) workouts.put(e)
+    if (all) {
+      tx.objectStore('state').put(all.overview, 'overview')
+      workouts.clear()
+    }
+    for (const e of [...(all?.entries ?? []), ...entries]) workouts.put(e)
+    // Sofort abschließen statt auf die nächste Runde des Browsers zu warten.
+    tx.commit()
     return () => undefined
   })
 

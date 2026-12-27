@@ -24,6 +24,9 @@ import {
 /** idle: alles gut · offline: Server nicht erreichbar · failed: Server hat etwas abgelehnt */
 type Sync = 'idle' | 'offline' | 'failed'
 
+/** Stand auf dem Gerät. Erst bei saved übersteht alles ein Ende der App. */
+type Storage = 'saved' | 'saving' | 'failed'
+
 const RETRY = 30_000
 
 let user = ''
@@ -36,6 +39,7 @@ let older = $state<Workout[]>([])
 const seen = new Set<string>()
 let selected = $state('')
 let sync_ = $state<Sync>('idle')
+let storage = $state<Storage>('saved')
 let problem = $state('')
 /** Entwurf im Plan-Editor. Liegt hier, damit er einen Wechsel der Ansicht übersteht. */
 let draft = $state<Program | null>(null)
@@ -60,6 +64,9 @@ export const gym = {
   },
   get sync() {
     return sync_
+  },
+  get storage() {
+    return storage
   },
   get problem() {
     return problem
@@ -89,29 +96,48 @@ export const gym = {
   isWaiting: (workoutId: string, id: string) => entries.find((e) => e.workout.id === workoutId)?.open[id] !== undefined,
 }
 
-// Schreibzugriffe laufen nacheinander, damit nie ein älterer Stand einen neueren überholt.
+interface Batch {
+  owner: string
+  all: db.Saved | null
+  entries: Map<string, Entry>
+}
+
+// Es schreibt immer nur einer, damit nie ein älterer Stand einen neueren überholt. Was in der Zwischenzeit
+// dazukommt, sammelt sich in einem einzigen Stapel. So staut sich auch bei langsamem Speicher nichts.
 let writes: Promise<void> = Promise.resolve()
+let queued: Batch | null = null
 let version = 0
 
-function write(task: () => Promise<unknown>) {
+function batch(): Batch {
   version++
-  writes = writes.then(task).then(
-    () => undefined,
-    (err: unknown) => {
+  storage = 'saving'
+  if (queued?.owner === user) return queued
+  const mine: Batch = { owner: user, all: null, entries: new Map() }
+  queued = mine
+  writes = writes.then(async () => {
+    if (queued === mine) queued = null
+    try {
+      await db.save(mine.owner, mine.all, [...mine.entries.values()])
+      if (!queued) storage = 'saved'
+    } catch (err) {
       console.error('Speicher auf dem Gerät:', err)
+      storage = 'failed'
       problem = 'Auf diesem Gerät lässt sich nichts speichern. Schließe die App nicht, bevor alles übertragen ist.'
-    },
-  )
+    }
+  })
+  return mine
 }
 
 function persistEntry(entry: Entry) {
-  const [owner, copy] = [user, $state.snapshot(entry)]
-  write(() => db.saveEntry(owner, copy))
+  // Ging zuletzt etwas schief, fehlt vielleicht mehr als dieser Eintrag.
+  if (storage === 'failed') persistAll()
+  else batch().entries.set(entry.workout.id, $state.snapshot(entry))
 }
 
 function persistAll() {
-  const [owner, copy] = [user, { overview: $state.snapshot(overview), entries: $state.snapshot(entries) }]
-  write(() => db.saveAll(owner, copy))
+  const b = batch()
+  b.all = { overview: $state.snapshot(overview), entries: $state.snapshot(entries) }
+  b.entries.clear()
 }
 
 function reset(next: string) {
@@ -123,6 +149,7 @@ function reset(next: string) {
   seen.clear()
   selected = problem = ''
   sync_ = 'idle'
+  storage = 'saved'
 }
 
 /** Öffnet die Daten eines Benutzers. Nach erneuter Anmeldung geht es mit der Übertragung weiter. */

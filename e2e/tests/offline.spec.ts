@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { login, newUser } from './helpers'
 
+// Verschwindet erst, wenn alles übertragen ist.
+const pending = /nur auf diesem Gerät|gespeichert/
+
 // Ohne Trace: Playwright 1.66 bricht sonst bei Antworten aus dem Service Worker ab.
 // Direkt über HTTP: Mit dem Testzertifikat registriert der Browser keinen Service Worker.
 test.use({ serviceWorkers: 'allow', trace: 'off', baseURL: 'http://localhost:18096', storageState: { cookies: [], origins: [] } })
@@ -32,7 +35,25 @@ test.describe('Training ohne Empfang', () => {
   test.use({ serviceWorkers: 'block', baseURL: 'https://localhost:18095', storageState: '.tmp/admin.json' })
 
   test('ganzes Training im Flugmodus, danach vollständig übertragen', async ({ browser, page: admin }, info) => {
+    test.slow()
     const page = await newUser(browser, admin, info, 'Flug')
+    // Langsamer Speicher: Vor jedem Schreiben hält eine andere Transaktion die Datenbank 100 ms lang besetzt.
+    // Sätze, die als gespeichert angezeigt werden, müssen das Ende der App trotzdem überstehen.
+    await page.context().addInitScript(() => {
+      const original = IDBDatabase.prototype.transaction
+      IDBDatabase.prototype.transaction = function (stores, mode, options) {
+        if (mode === 'readwrite') {
+          const blocker = original.call(this, stores, mode)
+          const end = performance.now() + 100
+          const hold = () => {
+            if (performance.now() < end) blocker.objectStore('state').get('x').onsuccess = hold
+          }
+          hold()
+        }
+        return original.call(this, stores, mode, options)
+      }
+    })
+    await page.reload()
     await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
     await expect(page.getByRole('button', { name: 'Plan A starten' })).toBeVisible()
 
@@ -91,7 +112,7 @@ test.describe('Training ohne Empfang', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Anmelden')
     await login(page, `Sitzung-${info.project.name}-${info.retry}-${info.repeatEachIndex}`)
     await expect(page.getByLabel('kg Satz 1')).toHaveValue('60')
-    await expect(page.getByText('nur auf diesem Gerät')).toHaveCount(0)
+    await expect(page.getByText(pending)).toHaveCount(0)
     const { workouts } = await (await page.request.get('/api/training')).json()
     expect(workouts[0].exercises[0].done).toHaveLength(1)
 
@@ -122,7 +143,7 @@ test.describe('Training ohne Empfang', () => {
 
     await page.context().unroute('**/api/**')
     await page.evaluate(() => dispatchEvent(new Event('online')))
-    await expect(page.getByText('nur auf diesem Gerät')).toHaveCount(0)
+    await expect(page.getByText(pending)).toHaveCount(0)
     const { workouts, exercises } = await (await page.request.get('/api/training')).json()
     expect(workouts[0].exercises[0].done).toHaveLength(1)
     expect(exercises).toMatchObject([{ id, name: 'Testgerät', archived: true }])
