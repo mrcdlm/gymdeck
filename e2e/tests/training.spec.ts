@@ -80,6 +80,7 @@ test('Training: Vorlage, Eintragen, Korrigieren, Abschließen, neues Ziel', asyn
 
 test('Supersatz wechselt ohne Pause, „nur heute“ ändert den Plan nicht', async ({ browser, page: admin }, info) => {
   const page = await newUser(browser, admin, info, 'Super')
+  await page.goto('/training')
   await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
   await page.getByRole('button', { name: 'Plan B', exact: true }).tap()
   await page.getByRole('button', { name: 'Übungen' }).tap()
@@ -171,7 +172,9 @@ test('Bildschirme fürs Training passen aufs iPhone', async ({ browser, page: ad
   await page.getByRole('group', { name: 'Ganzkörper' }).getByRole('button', { name: 'Bearbeiten' }).tap()
   await page.getByRole('button', { name: 'Beinpresse Füße tief ändern' }).tap()
   await check()
-  await page.goto('/')
+  await page.goto('/training')
+  await expect(page.getByRole('button', { name: 'Plan A starten' })).toBeVisible()
+  await check()
   await page.getByRole('button', { name: 'Plan B', exact: true }).tap()
   await set(page, '102,5', '12')
   await expect(page.getByRole('timer')).toBeVisible()

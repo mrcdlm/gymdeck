@@ -8,12 +8,13 @@
   import Dock from './lib/Dock.svelte'
   import { gym, open, resume, sync } from './lib/gym.svelte'
   import Login from './lib/Login.svelte'
-  import Next from './lib/Next.svelte'
+  import Overview from './lib/Overview.svelte'
   import Plans from './lib/Plans.svelte'
-  import { router } from './lib/router.svelte'
+  import Progress from './lib/Progress.svelte'
+  import { navigate, router } from './lib/router.svelte'
   import { refresh, session } from './lib/session.svelte'
   import Training from './lib/Training.svelte'
-  import { adminView, dataView, plansView, start } from './lib/views'
+  import { adminView, dataView, plansView, settingsView, start } from './lib/views'
   import Workout from './lib/Workout.svelte'
 
   let online = $state(navigator.onLine)
@@ -66,15 +67,17 @@
     </section>
   </main>
 {:else if session.phase === 'app'}
-  <main>
+  <main class={{ narrow: workout || view.parent }}>
     {#if workout}
       {#if status}<p class="status" role="status">{status}</p>{/if}
       <p class="error" role="alert">{gym.problem}</p>
       {#key workout.id}<Workout {workout} />{/key}
     {:else}
       <header>
-        <h1>{view.title}</h1>
+        {#if view.parent}<a class="button round" href={view.parent} aria-label="Zurück" onclick={navigate}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></a>{/if}
+        <h1>{view === start ? `Hallo ${session.user?.name ?? ''}` : view.title}</h1>
         <p class="status" role="status">{status}</p>
+        {#if !view.parent}<a class="button round" href={settingsView.path} aria-label={settingsView.label} onclick={navigate}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={settingsView.icon} /></svg></a>{/if}
       </header>
       <p class="error" role="alert">{gym.problem}</p>
       {#if view === adminView}
@@ -89,13 +92,12 @@
         <Cardio />
       {:else if view.path === '/koerper'}
         <Body />
-      {:else if view.path === '/einstellungen'}
+      {:else if view === settingsView}
         <Account />
+      {:else if view.path === '/fortschritt'}
+        <Progress />
       {:else}
-        {#if view === start}<Next />{/if}
-        <section class="glass">
-          <p>{view.text}</p>
-        </section>
+        <Overview />
       {/if}
     {/if}
   </main>
@@ -104,26 +106,46 @@
 
 <style>
   main {
-    max-width: 1360px;
+    max-width: 1140px;
     margin: 0 auto;
     padding: calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
-      calc(96px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+      calc(92px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
     display: flex;
     flex-direction: column;
     gap: var(--gap);
   }
+  /* Formulare und das laufende Training werden in voller Breite unübersichtlich. */
+  .narrow {
+    max-width: 720px;
+  }
   header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     padding: 0 4px;
   }
   h1 {
-    font-size: clamp(34px, 4.2vw, 56px);
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-size: clamp(32px, 4vw, 44px);
     font-weight: 400;
     letter-spacing: -0.02em;
     line-height: 1.1;
+  }
+  .round {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  .round svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   .status:not(:empty) {
     padding: 4px 12px;

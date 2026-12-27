@@ -12,6 +12,9 @@ describe('match', () => {
     expect(match('/verwaltung')).toBe(adminView)
     expect(views).not.toContain(adminView)
   })
+  it('kennt frühere Adressen', () => {
+    expect(match('/kalender').path).toBe('/fortschritt')
+  })
   it('führt Unbekanntes zur Übersicht', () => {
     expect(match('/gibt-es-nicht')).toBe(start)
     expect(match('')).toBe(start)

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { expectFits, login, password, totp } from './helpers'
+import { expectFits, login, password, totp, unfold } from './helpers'
 
 test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: admin, browser }, info) => {
   // Viele Anmeldungen nacheinander, und jede rechnet absichtlich lange am Passwort.
@@ -8,7 +8,7 @@ test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: a
   const name = `Max-${info.project.name}-${info.retry}-${info.repeatEachIndex}`
 
   await admin.goto('/einstellungen')
-  await admin.getByRole('region', { name: 'Verwaltung' }).getByRole('link', { name: 'Öffnen' }).tap()
+  await admin.getByRole('link', { name: 'Verwaltung' }).tap()
   await expect(admin.getByRole('heading', { level: 1 })).toHaveText('Verwaltung')
   await admin.getByRole('button', { name: 'Einladen' }).tap()
   const link = await admin.getByLabel('Einladungslink').inputValue()
@@ -23,17 +23,18 @@ test('Einladung, zweiter Faktor, Abmelden und wieder Anmelden', async ({ page: a
   await page.getByLabel('Passwort', { exact: false }).first().fill(password)
   await page.getByLabel('Passwort wiederholen').fill(password)
   await page.getByRole('button', { name: 'Konto anlegen' }).tap()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Hallo /)
   expect(new URL(page.url()).hash).toBe('')
 
   await page.goto('/einstellungen')
   await expect(page.getByRole('heading', { name: 'Geräte' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Verwaltung' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Verwaltung' })).toHaveCount(0)
   await page.goto('/verwaltung')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Hallo /)
   await page.goto('/einstellungen')
 
   const factor = page.getByRole('region', { name: 'Zweiter Faktor' })
+  await unfold(page, 'Zweiter Faktor')
   await factor.getByLabel('Passwort').fill(password)
   await factor.getByRole('button', { name: 'Einrichten' }).tap()
   const uri = await factor.getByRole('link', { name: 'In Authenticator-App öffnen' }).getAttribute('href')
@@ -100,6 +101,7 @@ test('Anmeldung und Konto passen aufs iPhone', async ({ page, browser }, info) =
     await p.goto(path)
     await expect(p.getByRole('heading', { level: 1 })).toHaveText(heading)
     await expect(p.locator('main button').first()).toBeVisible()
+    if (path === '/einstellungen') for (const name of ['Zweiter Faktor', 'Pocket ID', 'Passwort ändern', 'Geräte']) await unfold(p, name)
     await expectFits(p)
     await p.screenshot({ path: `test-results/${info.project.name}-${heading}.png`, fullPage: true })
   }

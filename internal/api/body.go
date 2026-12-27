@@ -17,6 +17,7 @@ const (
 )
 
 func (t trainer) bodyRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/calendar", t.user(t.calendar))
 	mux.HandleFunc("GET /api/cardio", t.user(t.cardio))
 	mux.HandleFunc("PUT /api/cardio/{id}", t.user(t.saveCardio))
 	mux.HandleFunc("DELETE /api/cardio/{id}", t.user(t.deleteCardio))

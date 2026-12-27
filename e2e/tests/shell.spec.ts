@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const views = ['Übersicht', 'Training', 'Fortschritt', 'Ausdauer', 'Körper', 'Kalender', 'Einstellungen']
+const views = ['Training', 'Ausdauer', 'Körper', 'Fortschritt']
 
 test('Dock führt durch alle Ansichten, ohne Fehler in der Konsole', async ({ page }) => {
   const errors: string[] = []
@@ -14,10 +14,22 @@ test('Dock führt durch alle Ansichten, ohne Fehler in der Konsole', async ({ pa
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
     await expect(dock.getByRole('link', { name })).toHaveAttribute('aria-current', 'page')
   }
+  await dock.getByRole('link', { name: 'Übersicht' }).tap()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hallo Erika')
   await page.goBack()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kalender')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fortschritt')
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kalender')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fortschritt')
+
+  // Unterseiten führen mit dem Pfeil zurück, denn die installierte App hat keinen Zurück-Knopf.
+  await page.getByRole('link', { name: 'Einstellungen' }).tap()
+  await page.getByRole('link', { name: 'Export und Import' }).tap()
+  await page.getByRole('link', { name: 'Zurück' }).tap()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Einstellungen')
+  await page.getByRole('link', { name: 'Zurück' }).tap()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Hallo Erika')
+  await page.goto('/kalender') // frühere Adresse
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fortschritt')
   expect(errors).toEqual([])
 })
 
@@ -29,10 +41,11 @@ test('passt aufs iPhone: nichts läuft über, Tasten sind groß genug', async ({
     for (const link of await page.getByRole('navigation').getByRole('link').all()) {
       const box = await link.boundingBox()
       expect(box).not.toBeNull()
-      expect(box!.width).toBeGreaterThanOrEqual(width < 350 ? 40 : 44)
+      expect(box!.width).toBeGreaterThanOrEqual(44)
       expect(box!.height).toBeGreaterThanOrEqual(44)
       expect(box!.x).toBeGreaterThanOrEqual(0)
       expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      expect(await link.evaluate((e) => e.scrollWidth <= e.clientWidth), 'Beschriftung passt').toBe(true)
     }
   }
 })

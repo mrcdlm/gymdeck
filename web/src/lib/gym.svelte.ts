@@ -338,6 +338,12 @@ export async function loadOlder(): Promise<boolean> {
   return list.length > 0
 }
 
+/** Öffnet ein Training. Ist es älter als alles auf dem Gerät, wird bis dahin nachgeladen. */
+export async function openWorkout(id: string) {
+  while (!gym.workout(id)) if (!(await loadOlder())) throw new ApiError(404, 'Dieses Training gibt es nicht mehr')
+  selected = id
+}
+
 /** Änderungen an Plänen und Übungen gehen direkt an den Server, danach kommt der neue Stand. */
 export async function manage(method: string, path: string, body?: unknown) {
   await authed(method, path, body)

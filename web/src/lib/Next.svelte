@@ -1,9 +1,12 @@
 <script lang="ts">
   import { message } from './api'
-  import { goalText } from './format'
+  import { dayDate, goalParts } from './format'
   import { gym, manage, start } from './gym.svelte'
   import { navigate, visit } from './router.svelte'
-  import { isDone, activeExercises, type ProgramDay } from './workout'
+  import { isDone, activeExercises, type ProgramDay, workingSets } from './workout'
+
+  /** Auf der Übersicht reicht, was ansteht. Alle Ziele stehen unter Training. */
+  const { compact = false }: { compact?: boolean } = $props()
 
   let busy = $state(false)
   let error = $state('')
@@ -11,6 +14,7 @@
   const running = $derived(gym.running)
   const program = $derived(gym.activeProgram)
   const next = $derived(program?.days.find((d) => d.id === gym.overview?.nextDayId))
+  const last = $derived(gym.workouts.find((w) => activeExercises(w).some((e) => workingSets(e).length > 0)))
   const others = $derived(program?.days.filter((d) => d !== next) ?? [])
 
   function begin(day: ProgramDay | null) {
@@ -61,21 +65,36 @@
   <section class="glass card" aria-labelledby="naechstes">
     {#if next}
       <h2 id="naechstes">Nächstes Training</h2>
-      <p class="big">{next.name}</p>
-      <ul class="goals">
-        {#each next.exercises as e (e.id)}
-          {const x = $derived(gym.exercise(e.exerciseId))}
-          <li><span>{x?.name}</span><span>{goalText(e, gym.overview?.goals[e.id], x?.kind ?? 'weight')}</span></li>
-        {/each}
-      </ul>
+      <div>
+        <p class="big">{next.name}</p>
+        {#if compact}
+          <p class="soft">{next.exercises.length === 1 ? '1 Übung' : `${next.exercises.length} Übungen`}{last ? ` · zuletzt trainiert ${dayDate(last.date)}` : ''}</p>
+        {/if}
+      </div>
+      {#if !compact}
+        <ul class="goals">
+          {#each next.exercises as e (e.id)}
+            {const x = $derived(gym.exercise(e.exerciseId))}
+            {const goal = $derived(goalParts(e, gym.overview?.goals[e.id], x?.kind ?? 'weight'))}
+            <li>
+              <!-- Nach einem Schrägstrich darf die Zeile umbrechen. -->
+              <span>{#each (x?.name ?? '').split(/(?<=\/)/) as part, i (i)}{part}<wbr />{/each}</span>
+              <span>{#if goal.weight}<strong>{goal.weight}</strong><small>{goal.values}{x?.kind === 'time' ? '' : ' Wdh'}</small>{:else}<strong>{goal.values}</strong>{/if}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       <button class="primary" onclick={() => begin(next)}>{next.name} starten</button>
     {:else}
       <h2 id="naechstes">Training starten</h2>
     {/if}
-    <div class="others" role="group" aria-label="Andere Einheit starten">
-      {#each others as d (d.id)}<button onclick={() => begin(d)}>{d.name}</button>{/each}
-      <button onclick={() => begin(null)}>Ohne Plan</button>
-    </div>
+    {#if !compact || !next}
+      <div class="others" role="group" aria-label="Andere Einheit starten">
+        {#if next}<span class="soft">Oder heute:</span>{/if}
+        {#each others as d (d.id)}<button onclick={() => begin(d)}>{d.name}</button>{/each}
+        <button onclick={() => begin(null)}>Ohne Plan</button>
+      </div>
+    {/if}
   </section>
 {/if}
 
@@ -91,6 +110,9 @@
     line-height: 1.15;
     overflow-wrap: anywhere;
   }
+  .soft {
+    color: var(--text-soft);
+  }
   .goals {
     width: 100%;
     margin: 0;
@@ -99,18 +121,33 @@
   }
   .goals li {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 14px;
+    min-height: 46px;
     padding: 5px 0;
   }
-  .goals span {
+  .goals li + li {
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+  }
+  .goals span:first-child {
+    flex: 1;
     min-width: 0;
-    overflow-wrap: anywhere;
+    hyphens: auto;
+    overflow-wrap: break-word;
   }
   .goals span:last-child {
-    color: var(--accent);
+    flex: none;
+    max-width: 60%;
     text-align: right;
     font-variant-numeric: tabular-nums;
+  }
+  .goals strong {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .goals small {
+    display: block;
   }
   .primary {
     width: 100%;
@@ -119,6 +156,7 @@
   .others {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
   }
 </style>

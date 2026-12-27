@@ -30,6 +30,9 @@ export const shortDate = (date: string) => `${date.slice(8, 10)}.${date.slice(5,
 export const longDate = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
 
+/** „2026-01-05“ als „Mo., 05.01.“ */
+export const dayDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })
+
 /** Heute in Deutschland als „2026-01-05“, egal welche Zeitzone das Gerät hat. */
 export const today = (now = new Date()) => now.toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' })
 
@@ -58,11 +61,17 @@ export function setText(s: { weightG: number; value: number }, kind: Kind): stri
   return s.weightG > 0 ? `+${kg(s.weightG)} × ${value}` : value
 }
 
-/** Ziel für heute, z. B. „80 kg · 12 / 12 / 10“. */
-export function goalText(p: Pick<Plan, 'sets' | 'min' | 'max'>, goal: Goal | undefined, kind: Kind): string {
-  if (!goal || goal.new) return planText(p, kind)
+/** Ziel für heute, getrennt nach Gewicht und Wiederholungen. Ohne Gewicht ist weight leer. */
+export function goalParts(p: Pick<Plan, 'sets' | 'min' | 'max'>, goal: Goal | undefined, kind: Kind): { weight: string; values: string } {
+  if (!goal || goal.new) return { weight: '', values: planText(p, kind) }
   const seconds = kind === 'time' ? ' s' : ''
   const [first] = goal.values
   const values = first === undefined ? planText(p, kind) : goal.values.every((v) => v === first) ? `${goal.values.length} × ${first}${seconds}` : goal.values.join(' / ') + seconds
-  return [weightText(goal.weightG, kind), values].filter(Boolean).join(' · ')
+  return { weight: weightText(goal.weightG, kind), values }
+}
+
+/** Ziel für heute, z. B. „80 kg · 12 / 12 / 10“. */
+export function goalText(p: Pick<Plan, 'sets' | 'min' | 'max'>, goal: Goal | undefined, kind: Kind): string {
+  const { weight, values } = goalParts(p, goal, kind)
+  return [weight, values].filter(Boolean).join(' · ')
 }

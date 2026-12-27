@@ -25,30 +25,30 @@
   }
 </script>
 
-<Next />
+<div class="columns">
+  <div class="stack">
+    <Next />
+    {#if gym.overview}<a class="glass link" href="/plaene" onclick={navigate}>Pläne und Übungen bearbeiten</a>{/if}
+  </div>
 
-{#if list.length}
-  <section class="glass card" aria-labelledby="bisher">
-    <h2 id="bisher">Bisherige Trainings</h2>
-    <ul class="rows">
-      {#each list as w (w.id)}
-        <li>
-          <span>
-            {w.dayName}
-            <small>{longDate(w.date)} · {sets(activeExercises(w).flatMap(workingSets).length)}{isRunning(w) ? ' · nicht abgeschlossen' : ''}</small>
-          </span>
-          <button aria-label="{w.dayName} vom {longDate(w.date)} öffnen" onclick={() => (gym.selected = w.id)}>Öffnen</button>
-        </li>
-      {/each}
-    </ul>
-    <p class="error" role="alert">{error}</p>
-    {#if list.length >= 20 && !end}<button onclick={more} disabled={busy}>Ältere laden</button>{/if}
-  </section>
-{/if}
-
-{#if gym.overview}
-  <section class="glass card" aria-labelledby="plaene">
-    <h2 id="plaene">Pläne und Übungen</h2>
-    <a class="button" href="/plaene" onclick={navigate}>Bearbeiten</a>
-  </section>
-{/if}
+  {#if list.length}
+    <section class="glass card" aria-labelledby="bisher">
+      <h2 id="bisher">Bisherige Trainings</h2>
+      <ul class="rows">
+        {#each list as w (w.id)}
+          <li>
+            <button class="tap" aria-label="{w.dayName} vom {longDate(w.date)} öffnen" onclick={() => (gym.selected = w.id)}>
+              <span>
+                {w.dayName}
+                <small>{longDate(w.date)}{isRunning(w) ? ' · nicht abgeschlossen' : ''}</small>
+              </span>
+              <span class="value">{sets(activeExercises(w).flatMap(workingSets).length)}</span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+      <p class="error" role="alert">{error}</p>
+      {#if list.length >= 20 && !end}<button onclick={more} disabled={busy}>Ältere laden</button>{/if}
+    </section>
+  {/if}
+</div>

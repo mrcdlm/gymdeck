@@ -13,9 +13,10 @@ Weitere Dokumente (bei Bedarf lesen):
 **Stand:** Phase 0 läuft auf docker02, der Test der nächtlichen Patches ist auf später verschoben. Phase 1 ist in Arbeit:
 Passwort, TOTP, Sitzungen, Einladungen und OIDC sind gebaut, das Sicherheits-Review ist gemacht (27.12.2026).
 Pocket ID ist noch nicht eingerichtet, der Login-Test damit am iPhone fehlt noch. Phase 2 ist gebaut und läuft auf docker02.
-Phase 3: Export und Import mit Vorschau sind gebaut (`/daten`), es fehlt die Übernahme der alten Daten aus der PDF.
+Phase 3 ist fertig: Export und Import mit Vorschau (`/daten`), die alten Daten sind übernommen (27.12.2026).
 Aus Phase 4 vorgezogen, weil die PDF beides enthält: Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand, samt Export und Import.
 Es fehlen Health Auto Export, die Dubletten-Regel zwischen Quellen und die Trendlinie (Phase 5).
+0.5.0 ordnet die Oberfläche neu und zieht aus Phase 5 Übersicht, Kalender und Gewichtsverlauf vor. Es fehlen 1RM, Volumen und Heatmap (0.6.0).
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
@@ -198,6 +199,15 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
   Dazu große −/+ Tasten in Gewichtsstufen.
 - Kontrast mindestens 4,5:1 auch über dem hellen Teil des Verlaufs. Farbe nie als einziges Merkmal, Diagramme mit Textalternative.
 - `prefers-reduced-motion` und `prefers-reduced-transparency` beachten.
+
+### Aufbau der Oberfläche
+- Dock mit **fünf beschrifteten Punkten**: Übersicht, Training, Ausdauer, Körper, Fortschritt. Mehr passen nicht aufs iPhone.
+  Einstellungen über das Zahnrad oben rechts. Unterseiten haben oben links einen Pfeil zurück (`parent` in `views.ts`).
+- **Keine leeren Seiten** und kein „erscheint bald“. Eine Ansicht kommt erst ins Dock, wenn sie etwas zeigt.
+- Die Übersicht zeigt, wie es läuft und was ansteht. Alle Ziele stehen nur unter Training.
+- Listen: Die ganze Zeile ist antippbar (`.tap`), keine Knöpfe wie „Öffnen“ je Zeile. Löschen geht erst nach dem Öffnen.
+- Am Desktop stehen Karten nebeneinander (`.columns`), Unterseiten bleiben schmal.
+- Gym ist ein Quadrat, Ausdauer ein Kreis (`Marks.svelte`), damit es auch ohne Farben geht.
 
 ## Befehle
 ```sh

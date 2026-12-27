@@ -1,18 +1,18 @@
 <script lang="ts">
   import { message } from './api'
-  import { type Cardio, type CardioForm, cardioText, emptyForm, fromForm, toForm, types } from './cardio'
+  import { type Cardio, type CardioForm, cardioText, distanceText, durationText, emptyForm, fromForm, toForm, types } from './cardio'
   import { longDate, today } from './format'
+  import { takeCardio } from './handover'
   import { append, loadPages, type Page } from './pages'
   import { authed } from './session.svelte'
   import { newId } from './workout'
 
   let list = $state.raw<Page<Cardio> | null>(null)
   let form = $state<CardioForm | null>(null)
+  let isNew = $state(false)
   let confirm = $state(false)
   let error = $state('')
   let busy = $state(false)
-
-  const isNew = $derived(form !== null && !list?.entries.some((e) => e.id === form?.id))
 
   async function run(task: () => Promise<unknown>) {
     error = ''
@@ -30,11 +30,17 @@
   const older = async () => (list = append(list!, await loadPages<Cardio>('/cardio', list!.entries.length), (e) => e.id))
   void run(load)
 
-  function edit(next: CardioForm | null) {
-    form = next
+  /** Öffnet das Formular für eine Einheit, ohne e für eine neue. */
+  function edit(e?: Cardio) {
+    isNew = !e
+    form = e ? toForm(e) : emptyForm(newId(), today(), list?.entries[0]?.type ?? 'run')
     confirm = false
     error = ''
+    scrollTo(0, 0)
   }
+
+  const wanted = takeCardio()
+  if (wanted) edit(wanted === 'new' ? undefined : wanted)
 
   function save(event: SubmitEvent) {
     event.preventDefault()
@@ -61,6 +67,7 @@
 </script>
 
 {#snippet editor(f: CardioForm)}
+  <h2 id="formular">{isNew ? 'Neue Einheit' : 'Einheit ändern'}</h2>
   <form onsubmit={save} aria-label={isNew ? 'Neue Einheit' : 'Einheit ändern'}>
     <label>
       Art
@@ -88,48 +95,54 @@
     <p class="error" role="alert">{error}</p>
     <div class="buttons">
       <button class="primary" disabled={busy}>Speichern</button>
-      <button type="button" onclick={() => edit(null)}>Abbrechen</button>
+      <button type="button" onclick={() => (form = null)}>Abbrechen</button>
       {#if !isNew}<button type="button" class={{ danger: confirm }} disabled={busy} onclick={() => remove(f.id)}>{confirm ? 'Wirklich löschen' : 'Löschen'}</button>{/if}
     </div>
   </form>
 {/snippet}
 
-<section class="glass card" aria-labelledby="einheiten">
-  <h2 id="einheiten">Einheiten</h2>
-  {#if !form}<p class="error" role="alert">{error}</p>{/if}
-  {#if form && isNew}
-    {@render editor(form)}
-  {:else if list}
-    <button class="primary" onclick={() => edit(emptyForm(newId(), today(), list?.entries[0]?.type ?? 'run'))}>Eintragen</button>
-  {/if}
-  {#if list}
-    <ul class="rows">
-      {#each list.entries as e (e.id)}
-        <li>
-          <span>
-            {types[e.type]}
-            <small>{longDate(e.date)}{e.time ? `, ${e.time} Uhr` : ''}</small>
-            <small>{cardioText(e)}</small>
-            {#if e.note}<small>{e.note}</small>{/if}
-          </span>
-          <button aria-expanded={form?.id === e.id} aria-label="{types[e.type]} vom {longDate(e.date)} ändern" onclick={() => edit(form?.id === e.id ? null : toForm(e))}>Ändern</button>
-          {#if form?.id === e.id}{@render editor(form)}{/if}
-        </li>
-      {:else}
-        <li>Noch nichts eingetragen.</li>
-      {/each}
-    </ul>
-    {#if list.more}<button onclick={() => run(older)} disabled={busy}>Ältere laden</button>{/if}
-  {:else if busy}
-    <p role="status">Moment …</p>
+<div class="columns">
+  {#if form}
+    <section class="glass card" aria-labelledby="formular">{@render editor(form)}</section>
   {:else}
-    <button onclick={() => run(load)}>Erneut versuchen</button>
+    <section class="glass card" aria-labelledby="neu">
+      <h2 id="neu">Neue Einheit</h2>
+      <button class="primary wide" disabled={!list} onclick={() => edit()}>Einheit eintragen</button>
+    </section>
   {/if}
-</section>
+
+  <section class="glass card" aria-labelledby="einheiten">
+    <h2 id="einheiten">Bisherige Einheiten</h2>
+    {#if !form}<p class="error" role="alert">{error}</p>{/if}
+    {#if list}
+      <ul class="rows">
+        {#each list.entries as e (e.id)}
+          <li>
+            <button class="tap" aria-label="{types[e.type]} vom {longDate(e.date)} ändern" onclick={() => edit(e)}>
+              <span>
+                {types[e.type]}
+                <small>{longDate(e.date)}{e.time ? `, ${e.time} Uhr` : ''}</small>
+                <small>{cardioText({ ...e, ...(e.distanceM ? { distanceM: null } : { durationS: null }) })}</small>
+                {#if e.note}<small>{e.note}</small>{/if}
+              </span>
+              <span class="value">{e.distanceM ? distanceText(e.distanceM) : durationText(e.durationS ?? 0)}</span>
+            </button>
+          </li>
+        {:else}
+          <li>Noch nichts eingetragen.</li>
+        {/each}
+      </ul>
+      {#if list.more}<button onclick={() => run(older)} disabled={busy}>Ältere laden</button>{/if}
+    {:else if busy}
+      <p role="status">Moment …</p>
+    {:else}
+      <button onclick={() => run(load)}>Erneut versuchen</button>
+    {/if}
+  </section>
+</div>
 
 <style>
-  form {
-    flex-basis: 100%;
+  .wide {
     width: 100%;
   }
   .fields,

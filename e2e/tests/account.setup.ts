@@ -21,6 +21,6 @@ test('erstes Konto anlegen', async ({ page }) => {
 
   await page.getByLabel('Einrichtungscode').fill(code!)
   await page.getByRole('button', { name: 'Einrichten' }).tap()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Hallo /)
   await page.context().storageState({ path: '.tmp/admin.json' })
 })

@@ -32,9 +32,12 @@ export async function newUser(browser: Browser, admin: Page, info: TestInfo, pre
   await page.getByLabel('Passwort', { exact: false }).first().fill(password)
   await page.getByLabel('Passwort wiederholen').fill(password)
   await page.getByRole('button', { name: 'Konto anlegen' }).tap()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Übersicht')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Hallo /)
   return page
 }
+
+/** Klappt einen Bereich in den Einstellungen auf. */
+export const unfold = (page: Page, name: string) => page.getByRole('region', { name }).locator('summary').tap()
 
 /**
  * Prüft bei zwei Breiten: Nichts läuft über, Bedienflächen sind ab 44 px hoch, Schrift ab 16 px (sonst zoomt iOS).
@@ -46,6 +49,12 @@ export async function expectFits(page: Page) {
     const { count, problems } = await page.evaluate((width) => {
       const list = [...document.querySelectorAll<HTMLElement>('button, input:not([type=checkbox]), select, a.button, summary')].filter((e) => e.checkVisibility())
       const problems = document.documentElement.scrollWidth > width ? [`Seite ist ${document.documentElement.scrollWidth} px breit`] : []
+      const main = document.querySelector('main')
+      const inner = main ? main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight) : width
+      for (const card of document.querySelectorAll('main .glass:not(nav)')) {
+        const { right } = card.getBoundingClientRect()
+        if (card.checkVisibility() && right > inner + 0.5) problems.push(`Karte ${card.className} ragt bis ${right} statt ${inner} px`)
+      }
       for (const e of list) {
         const box = e.getBoundingClientRect()
         const font = parseFloat(getComputedStyle(e).fontSize)

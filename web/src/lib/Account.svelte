@@ -130,99 +130,104 @@
   <button onclick={leave} disabled={busy}>Abmelden</button>
 </section>
 
-<section class="glass card" aria-labelledby="plaene">
-  <h2 id="plaene">Pläne und Übungen</h2>
-  <a class="button" href="/plaene" onclick={navigate}>Bearbeiten</a>
-</section>
+<nav class="glass card" aria-label="Weitere Seiten">
+  <ul class="rows">
+    <li><a class="tap" href="/plaene" onclick={navigate}><span>Pläne und Übungen</span></a></li>
+    <li><a class="tap" href="/daten" onclick={navigate}><span>Export und Import<small>Alles herunterladen oder aus einer Datei übernehmen</small></span></a></li>
+    {#if session.user?.admin}<li><a class="tap" href="/verwaltung" onclick={navigate}><span>Verwaltung<small>Benutzer, Systemstatus und Backup</small></span></a></li>{/if}
+  </ul>
+</nav>
 
-<section class="glass card" aria-labelledby="daten">
-  <h2 id="daten">Daten</h2>
-  <p>Alles herunterladen oder Trainings aus einer Datei übernehmen</p>
-  <a class="button" href="/daten" onclick={navigate}>Export und Import</a>
-</section>
-
-<section class="glass card" aria-labelledby="faktor">
-  <h2 id="faktor">Zweiter Faktor</h2>
-  {#if totp.recovery.length}
-    <p>Bewahre diese Wiederherstellungscodes sicher auf. Jeder gilt einmal und sie werden <strong>nur jetzt</strong> angezeigt.</p>
-    <ul class="rows codes mono">
-      {#each totp.recovery as code (code)}<li>{code}</li>{/each}
-    </ul>
-    <button onclick={() => (totp.recovery = [])}>Ich habe sie gesichert</button>
-  {:else if session.user?.totp}
-    <p>Aktiv. Beim Anmelden wird zusätzlich ein Code aus deiner Authenticator-App abgefragt.</p>
-    <form onsubmit={disableTotp}>
-      <label>Passwort <input type="password" bind:value={totp.password} required autocomplete="current-password" /></label>
-      <button disabled={busy}>Ausschalten</button>
-    </form>
-  {:else if totp.secret}
-    <p>Öffne den Link auf dem Gerät mit deiner Authenticator-App oder gib den Schlüssel dort von Hand ein.</p>
-    <a class="button" href={totp.uri}>In Authenticator-App öffnen</a>
-    <p class="mono">{totp.secret.replace(/(.{4})(?=.)/g, '$1 ')}</p>
-    <form onsubmit={confirmTotp}>
-      <label>
-        Code aus der App
-        <input bind:value={totp.code} required inputmode="numeric" autocomplete="one-time-code" />
-      </label>
-      <button class="primary" disabled={busy}>Einschalten</button>
-    </form>
-  {:else if session.server.totpAvailable}
-    <p>Empfohlen: Schützt dein Konto auch dann, wenn jemand dein Passwort kennt.</p>
-    <form onsubmit={startTotp}>
-      <label>Passwort <input type="password" bind:value={totp.password} required autocomplete="current-password" /></label>
-      <button class="primary" disabled={busy}>Einrichten</button>
-    </form>
-  {:else}
-    <p>Nicht verfügbar: Auf dem Server fehlt <code>GYMDECK_SECRET_KEY</code>.</p>
-  {/if}
+<section class="glass fold" aria-labelledby="faktor">
+  <details>
+    <summary><h2 id="faktor">Zweiter Faktor</h2><span class="value">{session.user?.totp ? 'Aktiv' : 'Aus'}</span></summary>
+    <div class="card">
+      {#if totp.recovery.length}
+        <p>Bewahre diese Wiederherstellungscodes sicher auf. Jeder gilt einmal und sie werden <strong>nur jetzt</strong> angezeigt.</p>
+        <ul class="rows codes mono">
+          {#each totp.recovery as code (code)}<li>{code}</li>{/each}
+        </ul>
+        <button onclick={() => (totp.recovery = [])}>Ich habe sie gesichert</button>
+      {:else if session.user?.totp}
+        <p>Aktiv. Beim Anmelden wird zusätzlich ein Code aus deiner Authenticator-App abgefragt.</p>
+        <form onsubmit={disableTotp}>
+          <label>Passwort <input type="password" bind:value={totp.password} required autocomplete="current-password" /></label>
+          <button disabled={busy}>Ausschalten</button>
+        </form>
+      {:else if totp.secret}
+        <p>Öffne den Link auf dem Gerät mit deiner Authenticator-App oder gib den Schlüssel dort von Hand ein.</p>
+        <a class="button" href={totp.uri}>In Authenticator-App öffnen</a>
+        <p class="mono">{totp.secret.replace(/(.{4})(?=.)/g, '$1 ')}</p>
+        <form onsubmit={confirmTotp}>
+          <label>
+            Code aus der App
+            <input bind:value={totp.code} required inputmode="numeric" autocomplete="one-time-code" />
+          </label>
+          <button class="primary" disabled={busy}>Einschalten</button>
+        </form>
+      {:else if session.server.totpAvailable}
+        <p>Empfohlen: Schützt dein Konto auch dann, wenn jemand dein Passwort kennt.</p>
+        <form onsubmit={startTotp}>
+          <label>Passwort <input type="password" bind:value={totp.password} required autocomplete="current-password" /></label>
+          <button class="primary" disabled={busy}>Einrichten</button>
+        </form>
+      {:else}
+        <p>Nicht verfügbar: Auf dem Server fehlt <code>GYMDECK_SECRET_KEY</code>.</p>
+      {/if}
+    </div>
+  </details>
 </section>
 
 {#if session.server.oidc}
-  <section class="glass card" aria-labelledby="pocketid">
-    <h2 id="pocketid">Pocket ID</h2>
-    <p>{session.server.oidcLinked ? 'Verknüpft. Du kannst dich mit Pocket ID anmelden.' : 'Verknüpfe dein Konto, um dich mit Pocket ID anzumelden.'}</p>
-    <form onsubmit={session.server.oidcLinked ? unlinkPocketId : linkPocketId}>
-      <label>Passwort <input type="password" bind:value={pocketPassword} required autocomplete="current-password" /></label>
-      <button disabled={busy}>{session.server.oidcLinked ? 'Verknüpfung entfernen' : 'Pocket ID verknüpfen'}</button>
-    </form>
+  <section class="glass fold" aria-labelledby="pocketid">
+    <details>
+      <summary><h2 id="pocketid">Pocket ID</h2><span class="value">{session.server.oidcLinked ? 'Verknüpft' : 'Aus'}</span></summary>
+      <div class="card">
+        <p>{session.server.oidcLinked ? 'Verknüpft. Du kannst dich mit Pocket ID anmelden.' : 'Verknüpfe dein Konto, um dich mit Pocket ID anzumelden.'}</p>
+        <form onsubmit={session.server.oidcLinked ? unlinkPocketId : linkPocketId}>
+          <label>Passwort <input type="password" bind:value={pocketPassword} required autocomplete="current-password" /></label>
+          <button disabled={busy}>{session.server.oidcLinked ? 'Verknüpfung entfernen' : 'Pocket ID verknüpfen'}</button>
+        </form>
+      </div>
+    </details>
   </section>
 {/if}
 
-<section class="glass card" aria-labelledby="passwort">
-  <h2 id="passwort">Passwort ändern</h2>
-  <form onsubmit={changePassword}>
-    <input type="text" value={session.user?.name} autocomplete="username" hidden readonly />
-    <label>Aktuelles Passwort <input type="password" bind:value={password.current} required autocomplete="current-password" /></label>
-    <label>
-      Neues Passwort
-      <input type="password" bind:value={password.next} required minlength="12" autocomplete="new-password" />
-      <small>Mindestens 12 Zeichen</small>
-    </label>
-    <label>Neues Passwort wiederholen <input type="password" bind:value={password.repeat} required autocomplete="new-password" /></label>
-    <button disabled={busy}>Ändern</button>
-  </form>
+<section class="glass fold" aria-labelledby="passwort">
+  <details>
+    <summary><h2 id="passwort">Passwort ändern</h2></summary>
+    <div class="card">
+      <form onsubmit={changePassword}>
+        <input type="text" value={session.user?.name} autocomplete="username" hidden readonly />
+        <label>Aktuelles Passwort <input type="password" bind:value={password.current} required autocomplete="current-password" /></label>
+        <label>
+          Neues Passwort
+          <input type="password" bind:value={password.next} required minlength="12" autocomplete="new-password" />
+          <small>Mindestens 12 Zeichen</small>
+        </label>
+        <label>Neues Passwort wiederholen <input type="password" bind:value={password.repeat} required autocomplete="new-password" /></label>
+        <button disabled={busy}>Ändern</button>
+      </form>
+    </div>
+  </details>
 </section>
 
-<section class="glass card" aria-labelledby="geraete">
-  <h2 id="geraete">Geräte</h2>
-  <ul class="rows">
-    {#each devices as d (d.id)}
-      <li>
-        <span>{deviceName(d.userAgent)}<small>{d.current ? 'Dieses Gerät' : `Zuletzt ${formatTime(d.lastSeenAt)}`} · {d.ip}</small></span>
-        {#if !d.current}<button onclick={() => endDevice(d.id)} disabled={busy}>Abmelden</button>{/if}
-      </li>
-    {/each}
-  </ul>
-  {#if devices.length > 1}<button onclick={endOthers} disabled={busy}>Alle anderen abmelden</button>{/if}
+<section class="glass fold" aria-labelledby="geraete">
+  <details>
+    <summary><h2 id="geraete">Geräte</h2><span class="value">{devices.length || ''}</span></summary>
+    <div class="card">
+      <ul class="rows">
+        {#each devices as d (d.id)}
+          <li>
+            <span>{deviceName(d.userAgent)}<small>{d.current ? 'Dieses Gerät' : `Zuletzt ${formatTime(d.lastSeenAt)}`} · {d.ip}</small></span>
+            {#if !d.current}<button onclick={() => endDevice(d.id)} disabled={busy}>Abmelden</button>{/if}
+          </li>
+        {/each}
+      </ul>
+      {#if devices.length > 1}<button onclick={endOthers} disabled={busy}>Alle anderen abmelden</button>{/if}
+    </div>
+  </details>
 </section>
-
-{#if session.user?.admin}
-  <section class="glass card" aria-labelledby="verwaltung">
-    <h2 id="verwaltung">Verwaltung</h2>
-    <p>Benutzer, Systemstatus und Backup</p>
-    <a class="button" href="/verwaltung" onclick={navigate}>Öffnen</a>
-  </section>
-{/if}
 
 <style>
   .codes {
