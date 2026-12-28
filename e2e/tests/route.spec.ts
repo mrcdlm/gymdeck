@@ -31,7 +31,8 @@ async function upload(page: Page, list: object[]) {
 }
 
 test('Strecken: ergänzen, auf der Karte ansehen, löschen', async ({ browser, page: admin }, info) => {
-  if (process.env.BILDER) test.setTimeout(90_000)
+  // Ohne Grafikkarte rechnet Chromium das 3D-Bild auf der CPU, auf GitHub dauert das länger als die üblichen 20 Sekunden.
+  test.setTimeout(120_000)
   const page = await newUser(browser, admin, info, 'Strecke')
   const errors: string[] = []
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))

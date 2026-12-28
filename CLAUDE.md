@@ -12,8 +12,8 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (28.12.2026)
-**v0.10.0** (Strecken aus Apple Health auf einer 3D-Karte; mit Migration) ist die neueste Version.
-Auf docker02 lief zuletzt v0.5.0, das Update auf v0.10.0 steht aus (geht direkt, Migrationen laufen beim Start). Für die Karte braucht
+**v0.10.1** (Strecken aus Apple Health auf einer 3D-Karte; mit Migration) ist die neueste Version. Von 0.10.0 gibt es kein Image, dort lief ein Browser-Test ins Zeitlimit.
+Auf docker02 lief zuletzt v0.5.0, das Update auf v0.10.1 steht aus (geht direkt, Migrationen laufen beim Start). Für die Karte braucht
 die `docker-compose.yml` dort eine neue Zeile und `karte.sh` muss einmal laufen, siehe docs/betrieb.md.
 
 | Phase | Stand | Offen |
