@@ -1,15 +1,18 @@
 <script lang="ts">
-  import { decimal, longDate, shortDate, today } from './format'
+  import { bodyKg, longDate, shortDate, today } from './format'
   import { type Trend, type Week, weightChart } from './weightchart'
 
   /** plain: nur das Bild, ohne Ablesen und Legende. */
   const { weeks, trend = null, back = 12, height = 170, plain = false }: { weeks: Week[]; trend?: Trend | null; back?: number; height?: number; plain?: boolean } = $props()
 
+  /** Platz für den letzten Wert neben der Linie. */
+  const RIGHT = 44
   let width = $state(320)
   let picked = $state('')
-  const chart = $derived(weightChart(weeks, today(), back, { left: 34, right: width - 8, top: 10, bottom: height - 24 }, trend))
+  const chart = $derived(weightChart(weeks, today(), back, { left: 34, right: width - RIGHT, top: 10, bottom: height - 24 }, trend))
+  const newest = $derived(chart.means.at(-1))
   const day = $derived(chart.days.find((d) => d.date === picked))
-  const text = (g: number) => `${decimal(g / 1000, 1)} kg`
+  const text = (g: number) => `${bodyKg(g)} kg`
   const label = $derived.by(() => {
     const [first, last] = [chart.means[0], chart.means.at(-1)]
     if (!first || !last) return ''
@@ -37,16 +40,18 @@
     {/if}
     <svg {width} {height} role="img" aria-label={label} onpointerdown={pick} onpointermove={pick} onpointerleave={() => (picked = '')}>
       {#each chart.ticks as t (t.g)}
-        <line class="grid" x1="34" x2={width - 8} y1={t.y} y2={t.y} />
-        <text x="28" y={t.y + 4} text-anchor="end">{decimal(t.g / 1000, 1)}</text>
+        <line class="grid" x1="34" x2={width - RIGHT} y1={t.y} y2={t.y} />
+        <text x="28" y={t.y + 4} text-anchor="end">{bodyKg(t.g)}</text>
       {/each}
       <text x="34" y={height - 4}>{shortDate(chart.from)}</text>
-      <text x={width - 8} y={height - 4} text-anchor="end">{shortDate(chart.to)}</text>
+      <text x={width - RIGHT} y={height - 4} text-anchor="end">{shortDate(chart.to)}</text>
       {#if day}<line class="cursor" x1={day.x} x2={day.x} y1="10" y2={height - 24} />{/if}
-      {#each chart.days as d (d.date)}<circle class={['day', { picked: d === day }]} cx={d.x} cy={d.y} r={d === day ? 5 : 2.5} />{/each}
+      <!-- Der Trend liegt hinten, der Wochenschnitt vorn. -->
       {#if chart.trend.length}<polyline class="trend" points={chart.trend.map((p) => `${p.x},${p.y}`).join(' ')} />{/if}
+      {#each chart.days as d (d.date)}<circle class={['day', { picked: d === day }]} cx={d.x} cy={d.y} r={d === day ? 5 : 2.5} />{/each}
       <polyline points={chart.means.map((m) => `${m.x},${m.y}`).join(' ')} />
       {#each chart.means as m (m.monday)}<circle class="mean" cx={m.x} cy={m.y} r="4.5" />{/each}
+      {#if newest}<text class="newest" x={width - RIGHT + 8} y={newest.y + 5}>{bodyKg(newest.meanG)}</text>{/if}
     </svg>
   </figure>
 {/if}
@@ -75,20 +80,22 @@
   }
   .line {
     width: 16px;
-    height: 2px;
-    background: var(--accent);
+    height: 2.5px;
+    background: var(--chart);
   }
   .dashes {
     width: 16px;
     margin-left: 10px;
-    border-top: 2px dashed var(--accent-2);
+    border-top: 1.5px dashed var(--text-soft);
+    opacity: 0.75;
   }
   .dot {
     width: 5px;
     height: 5px;
     margin-left: 10px;
     border-radius: 50%;
-    background: rgb(255 255 255 / 0.55);
+    background: var(--chart);
+    opacity: 0.6;
   }
   svg {
     display: block;
@@ -97,34 +104,43 @@
   text {
     fill: var(--text-soft);
     font-size: 12px;
-    font-variant-numeric: tabular-nums;
+  }
+  .newest {
+    fill: var(--text);
+    font-size: 14px;
+    font-weight: 600;
   }
   .grid {
-    stroke: rgb(255 255 255 / 0.14);
+    stroke: var(--line);
   }
   .cursor {
-    stroke: rgb(255 255 255 / 0.5);
+    stroke: var(--text-soft);
   }
   polyline {
     fill: none;
-    stroke: var(--accent);
-    stroke-width: 2;
+    stroke: var(--chart);
+    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   .trend {
-    stroke: var(--accent-2);
-    stroke-dasharray: 6 5;
+    stroke: var(--text-soft);
+    stroke-width: 1.5;
+    stroke-dasharray: 5 5;
+    /* Blasser geht nicht: Auf Apricot sind es damit noch 3,4:1. */
+    opacity: 0.75;
   }
   .day {
-    fill: rgb(255 255 255 / 0.55);
+    fill: var(--chart);
+    opacity: 0.6;
   }
   .day.picked {
     fill: var(--text);
+    opacity: 1;
   }
   .mean {
-    fill: var(--accent);
-    stroke: #1a2140;
+    fill: var(--chart);
+    stroke: var(--surface);
     stroke-width: 2;
   }
 </style>

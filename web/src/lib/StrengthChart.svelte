@@ -5,9 +5,12 @@
   /** points: ältester zuerst, mindestens zwei. */
   const { points, measure }: { points: Point[]; measure: Measure } = $props()
   const HEIGHT = 190
+  /** Platz für den letzten Wert neben der Linie. */
+  const RIGHT = 48
   let width = $state(320)
   let picked = $state('')
-  const chart = $derived(strengthChart(points, measure, { left: 36, right: width - 8, top: 10, bottom: HEIGHT - 24 }))
+  const chart = $derived(strengthChart(points, measure, { left: 36, right: width - RIGHT, top: 10, bottom: HEIGHT - 24 }))
+  const newest = $derived(chart.points.at(-1)!)
   const best = $derived(Math.max(...points.map((p) => p.score)))
   const point = $derived(chart.points.find((p) => p.workoutId === picked))
   const axis = (n: number) => (measure === 'reps' || measure === 'seconds' ? `${n}` : decimal(n / 1000, 1))
@@ -28,14 +31,15 @@
   </figcaption>
   <svg {width} height={HEIGHT} role="img" aria-label={label} onpointerdown={pick} onpointermove={pick} onpointerleave={() => (picked = '')}>
     {#each chart.ticks as t (t.n)}
-      <line class="grid" x1="36" x2={width - 8} y1={t.y} y2={t.y} />
+      <line class="grid" x1="36" x2={width - RIGHT} y1={t.y} y2={t.y} />
       <text x="30" y={t.y + 4} text-anchor="end">{axis(t.n)}</text>
     {/each}
     <text x="36" y={HEIGHT - 4}>{shortDate(chart.from)}</text>
-    {#if chart.to !== chart.from}<text x={width - 8} y={HEIGHT - 4} text-anchor="end">{shortDate(chart.to)}</text>{/if}
+    {#if chart.to !== chart.from}<text x={width - RIGHT} y={HEIGHT - 4} text-anchor="end">{shortDate(chart.to)}</text>{/if}
     {#if point}<line class="cursor" x1={point.x} x2={point.x} y1="10" y2={HEIGHT - 24} />{/if}
     <polyline points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')} />
     {#each chart.points as p (p.workoutId)}<circle class={{ best: p.score === best }} cx={p.x} cy={p.y} r={p === point ? 7 : p.score === best ? 6 : chart.points.length > 40 ? 2.5 : 4.5} />{/each}
+    <text class="newest" x={newest.x + 11} y={newest.y + 5}>{axis(newest.score)}</text>
   </svg>
 </figure>
 
@@ -65,28 +69,32 @@
   text {
     fill: var(--text-soft);
     font-size: 12px;
-    font-variant-numeric: tabular-nums;
+  }
+  .newest {
+    fill: var(--text);
+    font-size: 14px;
+    font-weight: 600;
   }
   .grid {
-    stroke: rgb(255 255 255 / 0.14);
+    stroke: var(--line);
   }
   .cursor {
-    stroke: rgb(255 255 255 / 0.5);
+    stroke: var(--text-soft);
   }
   polyline {
     fill: none;
-    stroke: var(--accent);
-    stroke-width: 2;
+    stroke: var(--chart);
+    stroke-width: 2.5;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   circle {
-    fill: var(--accent);
-    stroke: #1a2140;
+    fill: var(--chart);
+    stroke: var(--surface);
     stroke-width: 2;
   }
   .best {
-    fill: var(--best);
+    fill: var(--hint);
   }
   .key {
     display: flex;
@@ -99,6 +107,6 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--best);
+    background: var(--hint);
   }
 </style>

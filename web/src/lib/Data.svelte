@@ -177,7 +177,7 @@
 <p class="error" role="alert">{error}</p>
 <p class="notice" role="status" aria-label="Meldung">{notice}</p>
 
-<section class="glass card" aria-labelledby="export">
+<section class="tile card" aria-labelledby="export">
   <h2 id="export">Export</h2>
   <p>Die JSON-Datei enthält alles: Übungen, Pläne, Trainings, Ausdauer und Gewicht. Sie lässt sich hier wieder einlesen. Die CSV-Dateien sind für Excel.</p>
   <div class="buttons">
@@ -192,7 +192,7 @@
   {/if}
 </section>
 
-<section class="glass card" aria-labelledby="import">
+<section class="tile card" aria-labelledby="import">
   <h2 id="import">Import</h2>
   <p>Wähle eine JSON- oder CSV-Datei oder den Export aus Apple Health (ZIP). Vor dem Übernehmen siehst du genau, was passiert.</p>
   <label>
@@ -216,7 +216,7 @@
 </section>
 
 {#if health}
-  <section class="glass card" aria-labelledby="health">
+  <section class="tile card" aria-labelledby="health">
     <h2 id="health">Apple Health</h2>
     <label>
       Übernehmen ab
@@ -234,7 +234,7 @@
 
 {#if preview}
   {#if preview.problems.length}
-    <section class="glass card" aria-labelledby="fehler">
+    <section class="tile card" aria-labelledby="fehler">
       <h2 id="fehler">Fehler in der Datei</h2>
       <p>Es wurde nichts übernommen. Korrigiere die Datei und wähle sie noch einmal.</p>
       <ul class="rows">
@@ -246,7 +246,7 @@
   {/if}
 
   {#if preview.unknown.length}
-    <section class="glass card" aria-labelledby="unbekannt">
+    <section class="tile card" aria-labelledby="unbekannt">
       <h2 id="unbekannt">Unbekannte Übungen</h2>
       <p>Diese Namen kennt gymdeck nicht. Ordne sie einer Übung zu oder lege sie neu an.</p>
       {#each preview.unknown as u (u.name)}
@@ -263,7 +263,7 @@
   {/if}
 
   {#if !preview.problems.length && !(health && !preview.entries.length)}
-    <section class="glass card" aria-labelledby="vorschau">
+    <section class="tile card" aria-labelledby="vorschau">
       <h2 id="vorschau">Vorschau</h2>
       {#each preview.notes as note, i (i)}<p class="hint">{note}</p>{/each}
       {#if extras}
@@ -315,7 +315,7 @@
 <style>
   progress {
     width: 100%;
-    accent-color: var(--accent);
+    accent-color: var(--text);
   }
   details {
     width: 100%;
@@ -329,8 +329,8 @@
   input[type='file']::file-selector-button {
     margin-right: 10px;
     padding: 4px 12px;
-    border: 1px solid rgb(255 255 255 / 0.3);
-    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
     background: none;
     color: inherit;
     font: inherit;
@@ -359,7 +359,7 @@
   .group {
     width: 100%;
     padding-top: 10px;
-    border-top: 1px solid var(--glass-border);
+    border-top: 1px solid var(--line);
   }
   .hint {
     color: var(--hint);
@@ -369,7 +369,7 @@
     display: flex;
     align-items: center;
     min-height: 44px;
-    color: var(--accent);
+    color: var(--text);
     cursor: pointer;
   }
 </style>

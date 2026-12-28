@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { changeText, clock, goalText, kg, parseCount, parseKg, planText, setText, shortDate, today } from './format'
+import { bodyKg, changeText, clock, goalText, kg, parseCount, parseKg, pastDate, planText, setText, shortDate, today } from './format'
 
 describe('Gewichte', () => {
   it('schreibt deutsch', () => {
@@ -9,7 +9,8 @@ describe('Gewichte', () => {
     expect(['82,5', '82.5', ' 80 ', '0', '1,25'].map(parseKg)).toEqual([82500, 82500, 80000, 0, 1250])
   })
   it('nennt die Veränderung', () => {
-    expect([-500, 1234, 0, -40].map(changeText)).toEqual(['−0,5 kg', '+1,2 kg', 'unverändert', 'unverändert'])
+    expect([-500, 1234, 2000, 0, -40].map(changeText)).toEqual(['−0,5 kg', '+1,2 kg', '+2,0 kg', 'unverändert', 'unverändert'])
+    expect([bodyKg(80_000), bodyKg(80_250), bodyKg(80_250, 3)]).toEqual(['80,0', '80,3', '80,25'])
   })
   it('lehnt Unsinn ab', () => {
     expect(['', '-5', '8,', ',5', '1e3', '80 kg', '2001', '1.000,5'].map(parseKg)).toEqual(Array(8).fill(null))
@@ -46,5 +47,12 @@ describe('Ziele', () => {
     expect(planText({ sets: 2, min: 60, max: 60 }, 'time')).toBe('2 × 60 s')
     expect(setText({ weightG: 80000, value: 12 }, 'weight')).toBe('80 × 12')
     expect(setText({ weightG: 0, value: 12 }, 'bodyweight')).toBe('12')
+  })
+})
+
+describe('pastDate', () => {
+  it('nennt das Jahr nur, wenn es nicht das aktuelle ist', () => {
+    expect(pastDate('2026-12-26', '2026-12-28')).toBe('Sa., 26. Dez.')
+    expect(pastDate('2025-12-26', '2026-01-02')).toBe('Fr., 26. Dez. 2025')
   })
 })

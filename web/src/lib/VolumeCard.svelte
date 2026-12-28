@@ -1,10 +1,11 @@
 <script lang="ts">
   import { longDate, shortDate } from './format'
   import { type Progress, volumeText } from './progress'
+  import { wide } from './wide'
 
   const { progress }: { progress: Progress } = $props()
+  const HEIGHT = $derived(wide.current ? 240 : 130)
 
-  const HEIGHT = 130
   const GAP = 6
   let by = $state<'weeks' | 'workouts'>('weeks')
   let width = $state(320)
@@ -17,7 +18,7 @@
   )
   const most = $derived(Math.max(1, ...bars.map((b) => b.volumeG)))
   /** Wenige Balken sollen nicht die ganze Breite füllen. */
-  const step = $derived(Math.min((width + GAP) / Math.max(bars.length, 1), 64))
+  const step = $derived(Math.min((width + GAP) / Math.max(bars.length, 1), wide.current ? 100 : 64))
   const at = $derived(picked >= 0 && picked < bars.length ? picked : bars.length - 1)
   const bar = $derived(bars[at])
   const label = $derived(`Volumen je ${by === 'weeks' ? 'Woche' : 'Training'}: ${bars.map((b) => `${shortDate(b.date)} ${volumeText(b.volumeG)}`).join(', ')}`)
@@ -33,7 +34,7 @@
   }
 </script>
 
-<section class="glass card" aria-labelledby="volumen">
+<section class="tile card" aria-labelledby="volumen">
   <h2 id="volumen">Volumen</h2>
   <div class="switch" role="group" aria-label="Zusammenfassen">
     <button aria-pressed={by === 'weeks'} onclick={() => show('weeks')}>Je Woche</button>
@@ -59,13 +60,6 @@
 </section>
 
 <style>
-  .big {
-    font-size: 34px;
-    font-weight: 300;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-  }
   .soft {
     color: var(--text-soft);
   }
@@ -75,7 +69,7 @@
   }
   .switch [aria-pressed='true'] {
     border-color: var(--text);
-    background: rgb(255 255 255 / 0.22);
+    background: var(--pressed);
   }
   .chart {
     width: 100%;
@@ -86,15 +80,13 @@
     touch-action: pan-y;
   }
   rect {
-    fill: var(--gym);
-    opacity: 0.55;
+    fill: #7d6fa8;
   }
   .current {
-    opacity: 1;
+    fill: var(--gym);
   }
   text {
     fill: var(--text-soft);
     font-size: 12px;
-    font-variant-numeric: tabular-nums;
   }
 </style>

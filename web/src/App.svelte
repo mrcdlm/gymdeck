@@ -66,23 +66,24 @@
 {:else if session.phase === 'unreachable'}
   <main>
     <h1>gymdeck</h1>
-    <section class="glass">
+    <section class="tile">
       <p class="error" role="alert">Der Server ist nicht erreichbar.</p>
       <button onclick={refresh}>Erneut versuchen</button>
     </section>
   </main>
 {:else if session.phase === 'app'}
+  {#if !workout}<Dock />{/if}
   <main class={{ narrow: workout || view.parent }}>
     {#if workout}
-      {#if status}<p role="status"><Badge kind="note" text={status} onColor /></p>{/if}
+      {#if status}<p role="status"><Badge kind="note" text={status} /></p>{/if}
       <p class="error" role="alert">{gym.problem}</p>
       {#key workout.id}<Workout {workout} />{/key}
     {:else}
       <header>
         {#if view.parent}<a class="button round" href={view.parent} aria-label="Zurück" onclick={navigate}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></a>{/if}
         <h1>{view === start ? `Hallo ${session.user?.name ?? ''}` : view.title}</h1>
-        <p class={{ status }} role="status">{#if status}<Badge kind="note" text={status} onColor />{/if}</p>
-        {#if !view.parent}<a class="button round" href={settingsView.path} aria-label={settingsView.label} onclick={navigate}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={settingsView.icon} /></svg></a>{/if}
+        <p class={{ status }} role="status">{#if status}<Badge kind="note" text={status} />{/if}</p>
+        {#if !view.parent}<a class="button round gear" href={settingsView.path} aria-label={settingsView.label} onclick={navigate}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={settingsView.icon} /></svg></a>{/if}
       </header>
       <p class="error" role="alert">{gym.problem}</p>
       {#if view === adminView}
@@ -114,12 +115,11 @@
       {/if}
     {/if}
   </main>
-  {#if !workout}<Dock />{/if}
 {/if}
 
 <style>
   main {
-    max-width: 1140px;
+    max-width: 1440px;
     margin: 0 auto;
     padding: calc(28px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-right))
       calc(92px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
@@ -141,8 +141,8 @@
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
-    font-size: clamp(32px, 4vw, 44px);
-    font-weight: 400;
+    font-size: 32px;
+    font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.1;
   }
@@ -159,6 +159,15 @@
     stroke-width: 1.7;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* Am Desktop steht das Zahnrad in der Menüzeile, und unten ist kein Dock. */
+  @media (min-width: 1024px) {
+    main {
+      padding: 24px 24px 40px;
+    }
+    .gear {
+      display: none;
+    }
   }
   /* Am iPhone unter der Überschrift, sonst bliebe für sie kaum Platz. */
   @media (max-width: 599px) {

@@ -35,7 +35,7 @@
   })
 </script>
 
-<section class="glass card" aria-labelledby="abschluss">
+<section class="tile card" aria-labelledby="abschluss">
   <h2 id="abschluss">{finished ? 'Geschafft!' : 'Auswertung'}</h2>
   {#if data?.records.length}
     <div class="records">
@@ -87,11 +87,10 @@
   }
   strong {
     color: var(--text);
-    font-size: 40px;
-    font-weight: 300;
+    font-size: 24px;
+    font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.1;
-    font-variant-numeric: tabular-nums;
   }
   .records {
     width: 100%;

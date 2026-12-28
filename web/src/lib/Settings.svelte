@@ -27,7 +27,7 @@
   }
 </script>
 
-<section class="glass" aria-label="Einstellungen">
+<section class="tile" aria-label="Einstellungen">
   {#if draft}
     <form onsubmit={save}>
       <p>Einstellungen für {exercise.name}<small>Sie gelten in jedem Plan.</small></p>
@@ -110,9 +110,8 @@
     margin: 0;
     color: var(--text);
     font-size: 26px;
-    font-weight: 300;
+    font-weight: 500;
     line-height: 1.2;
-    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
   .only {
@@ -130,6 +129,6 @@
   }
   .empty span {
     font-size: 24px;
-    font-weight: 300;
+    font-weight: 500;
   }
 </style>

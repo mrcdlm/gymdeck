@@ -86,7 +86,7 @@
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
 {/snippet}
 
-<section class={['glass', { unweighted: !weighted }]} aria-label="Sätze">
+<section class={['tile', { unweighted: !weighted }]} aria-label="Sätze">
   <div class="row head" aria-hidden="true">
     <span>Satz</span>
     {#if weighted}<span>{kind === 'weight' ? 'kg' : '+ kg'}</span>{/if}
@@ -206,7 +206,6 @@
     gap: 10px;
     align-items: center;
     text-align: center;
-    font-variant-numeric: tabular-nums;
   }
   .unweighted .row {
     grid-template-columns: 30px minmax(0, 1fr) 52px;
@@ -225,13 +224,13 @@
   input {
     min-height: 48px;
     padding: 4px;
-    background: rgb(255 255 255 / 0.08);
+    background: var(--bg);
     font-size: 19px;
     font-weight: 500;
     text-align: center;
   }
   .active input {
-    border-color: var(--accent);
+    border: 2px solid var(--text);
   }
   .later {
     min-height: 32px;
@@ -242,13 +241,13 @@
     min-height: 52px;
     padding: 0;
     border: 0;
-    border-radius: 14px;
-    background: var(--accent);
-    color: #0e1224;
+    border-radius: 12px;
+    background: var(--text);
+    color: var(--bg);
   }
   .check.done {
     background: var(--cardio);
-    color: #0f2a20;
+    color: #0c3320;
   }
   /* Noch nicht übertragen: nur Umriss, dazu steht ein Satz unter der Tabelle. */
   .check.waiting {
@@ -273,9 +272,9 @@
   .steps button {
     min-height: 52px;
     padding: 0;
-    border-radius: 14px;
+    border-radius: 12px;
     font-size: 26px;
-    font-weight: 300;
+    font-weight: 500;
     line-height: 1;
     /* Schnelles Tippen soll nicht zoomen. */
     touch-action: manipulation;

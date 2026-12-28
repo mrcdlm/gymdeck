@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { MediaQuery } from 'svelte/reactivity'
   import BodyMap from './BodyMap.svelte'
   import { gym } from './gym.svelte'
   import { type Muscle, setsText } from './progress'
   import { navigate } from './router.svelte'
+  import { wide } from './wide'
 
   /** compact: für die Übersicht, mit Link und ohne die Liste aller Muskelgruppen. */
   const { muscles, compact = false }: { muscles: Muscle[]; compact?: boolean } = $props()
   const most = $derived(muscles.reduce((a, b) => (b.sets > a.sets ? b : a)))
-  /** Am Desktop: mit Balken und nach Sätzen geordnet, sonst in fester Reihenfolge von Brust bis Waden. */
-  const wide = new MediaQuery('min-width: 1024px')
+  /** Am Desktop mit Balken und nach Sätzen geordnet, sonst in fester Reihenfolge von Brust bis Waden. */
   const list = $derived(wide.current ? muscles.toSorted((a, b) => b.sets - a.sets) : muscles)
   let picked = $state('')
   /** Muskel unter dem Mauszeiger, in der Figur oder in der Liste. */
@@ -27,7 +26,7 @@
   const untrained = $derived(muscles.filter((m) => !m.sets).map((m) => m.name))
 </script>
 
-<section class={['glass card', { full: !compact }]} aria-labelledby="muskeln">
+<section class={['tile card', { full: !compact }]} aria-labelledby="muskeln">
   {#if compact}
     <a class="title" href="/fortschritt" onclick={navigate}><h2 id="muskeln">Muskeln</h2></a>
   {:else}
@@ -87,10 +86,6 @@
 <style>
   section {
     --map-height: 220px;
-    border-color: transparent;
-    background: var(--tile);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     container-type: inline-size;
   }
   .full {
@@ -127,8 +122,8 @@
   .detail {
     width: 100%;
     padding: 12px 16px 4px;
-    border-radius: 16px;
-    background: rgb(255 255 255 / 0.08);
+    border-radius: 12px;
+    background: var(--bg);
   }
   h3 {
     margin: 0;
@@ -165,7 +160,7 @@
     text-align: left;
   }
   .muscles button.hovered {
-    background: rgb(255 255 255 / 0.06);
+    background: var(--raised);
   }
   .muscles button[aria-pressed='true'] {
     background: var(--pressed);
@@ -182,7 +177,6 @@
   }
   b {
     font-weight: 500;
-    font-variant-numeric: tabular-nums;
   }
   i {
     flex: none;
@@ -225,7 +219,7 @@
       display: block;
       height: 10px;
       border-radius: 5px;
-      background: var(--track);
+      background: var(--raised);
     }
     .bar i {
       display: block;

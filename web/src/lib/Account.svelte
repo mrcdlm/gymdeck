@@ -124,13 +124,13 @@
 <p class="error" role="alert">{error}</p>
 <p class="notice" role="status" aria-label="Meldung">{notice}</p>
 
-<section class="glass card" aria-labelledby="konto">
+<section class="tile card" aria-labelledby="konto">
   <h2 id="konto">Konto</h2>
   <p>Angemeldet als <strong>{session.user?.name}</strong></p>
   <button onclick={leave} disabled={busy}>Abmelden</button>
 </section>
 
-<nav class="glass card" aria-label="Weitere Seiten">
+<nav class="tile card" aria-label="Weitere Seiten">
   <ul class="rows">
     <li><a class="tap" href="/plaene" onclick={navigate}><span>Pläne und Übungen</span></a></li>
     <li><a class="tap" href="/daten" onclick={navigate}><span>Export und Import<small>Alles herunterladen oder aus einer Datei übernehmen</small></span></a></li>
@@ -139,7 +139,7 @@
   </ul>
 </nav>
 
-<section class="glass fold" aria-labelledby="faktor">
+<section class="tile fold" aria-labelledby="faktor">
   <details>
     <summary><h2 id="faktor">Zweiter Faktor</h2><span class="value">{session.user?.totp ? 'Aktiv' : 'Aus'}</span></summary>
     <div class="card">
@@ -180,7 +180,7 @@
 </section>
 
 {#if session.server.oidc}
-  <section class="glass fold" aria-labelledby="pocketid">
+  <section class="tile fold" aria-labelledby="pocketid">
     <details>
       <summary><h2 id="pocketid">Pocket ID</h2><span class="value">{session.server.oidcLinked ? 'Verknüpft' : 'Aus'}</span></summary>
       <div class="card">
@@ -194,7 +194,7 @@
   </section>
 {/if}
 
-<section class="glass fold" aria-labelledby="passwort">
+<section class="tile fold" aria-labelledby="passwort">
   <details>
     <summary><h2 id="passwort">Passwort ändern</h2></summary>
     <div class="card">
@@ -213,7 +213,7 @@
   </details>
 </section>
 
-<section class="glass fold" aria-labelledby="geraete">
+<section class="tile fold" aria-labelledby="geraete">
   <details>
     <summary><h2 id="geraete">Geräte</h2><span class="value">{devices.length || ''}</span></summary>
     <div class="card">

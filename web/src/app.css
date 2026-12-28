@@ -1,37 +1,42 @@
 /* Nur der lateinische Teil der Schrift: reicht für Deutsch und hält den Offline-Speicher klein. */
 @font-face {
-  font-family: 'Inter Variable';
-  font-weight: 100 900;
+  font-family: 'Bricolage Grotesque Variable';
+  font-weight: 200 800;
   font-display: swap;
-  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  src: url('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-wght-normal.woff2') format('woff2-variations');
 }
 
 :root {
-  --text: #fff;
-  --text-soft: rgb(255 255 255 / 0.82);
-  /* Dicht genug, dass Text auch über dem hellen Teil des Verlaufs ruhig steht. */
-  --glass: rgb(14 18 36 / 0.7);
-  --glass-solid: #1a2140;
-  --glass-border: rgb(255 255 255 / 0.16);
-  --accent: #a9c8ff;
-  --accent-2: #d7b4ff;
-  --gym: #b5a4ff;
-  --cardio: #7ee0b0;
-  --hint: #ffd28a;
-  --danger: #ffb3b8;
-  --best: #f3e27a;
-  /* Ruhige Kachel ohne Durchblick, darauf die Muskel-Figur. */
-  --tile: #282337;
-  --track: #372f44;
-  --pressed: #4a4059;
-  /* Ein Farbton, heller = mehr trainiert. */
+  --bg: #1b1722;
+  --tile: #2a2434;
+  /* Hover, aktiver Menüpunkt, Kalendertag mit Eintrag */
+  --raised: #372f44;
+  /* gedrückt, ausgewählt */
+  --pressed: #453b55;
+  --line: #453b55;
+  /* Rand von Feldern und Nebenknöpfen */
+  --line-strong: #8f849e;
+  --text: #f6f2fa;
+  --text-soft: #b9afc6;
+  --gym: #bda9ff;
+  --cardio: #8fe0b4;
+  --body: #ffc27a;
+  --danger: #ffa3ad;
+  --hint: #f3e27a;
+  /* Muskeln: ein Farbton, heller = mehr trainiert. */
   --heat-0: #665b7a;
   --heat-1: #7a63c4;
   --heat-2: #a890f2;
   --heat-3: #e0d6ff;
   --figure: #40374f;
-  --radius: 24px;
-  --gap: 16px;
+  /* Linie eines Diagramms */
+  --chart: var(--gym);
+  /* Fläche von Feldern und Nebenknöpfen */
+  --field: var(--bg);
+  /* Schrift auf dem Hauptknopf */
+  --inverse: var(--bg);
+  --radius: 18px;
+  --gap: 12px;
   color-scheme: dark;
 }
 
@@ -42,7 +47,7 @@
 }
 
 html {
-  background: #121f30;
+  background: var(--bg);
   -webkit-text-size-adjust: 100%;
 }
 
@@ -50,31 +55,13 @@ body {
   margin: 0;
   min-height: 100dvh;
   color: var(--text);
-  font: 400 16px/1.45 'Inter Variable', system-ui, sans-serif;
+  font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  /* Gleich breite Ziffern überall: Zahlen stehen oft untereinander oder ändern sich.
+     Ohne die Kurzform font, denn der Minifier schiebt sie dahinter und setzt die Ziffern zurück. */
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
-}
-
-/* Eigene Ebene statt background-attachment: fixed, das iOS nicht unterstützt. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background:
-    radial-gradient(ellipse 60% 22% at 62% 58%, rgb(255 214 150 / 0.85), rgb(255 214 150 / 0) 70%),
-    linear-gradient(
-      180deg,
-      #16224a 0%,
-      #2c3f73 22%,
-      #5d6a9c 38%,
-      #b48aa0 50%,
-      #eaa77a 57%,
-      #f6cf92 60.5%,
-      #476c86 61%,
-      #2e4d66 72%,
-      #1b3046 86%,
-      #121f30 100%
-    );
 }
 
 h1,
@@ -84,25 +71,75 @@ p {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
-.glass {
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
+/* Ruhige Kachel. --surface ist immer die Farbe, auf der etwas gerade steht. */
+.tile {
+  --surface: var(--tile);
   border-radius: var(--radius);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
-  backdrop-filter: blur(20px) saturate(140%);
+  background: var(--surface);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  :root {
-    --glass: var(--glass-solid);
-  }
-  .glass {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+/* Gefüllte Kacheln: höchstens drei je Seite, nur für Hauptwerte. Alles darin liest nur die Variablen. */
+.tile-gym,
+.tile-cardio,
+.tile-body {
+  --line-strong: var(--text-soft);
+  --chart: var(--text);
+  --field: transparent;
+  --inverse: var(--surface);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.tile-gym {
+  --surface: var(--gym);
+  --text: #20143f;
+  --text-soft: #4a3b78;
+  --line: #9f8ae2;
+  --raised: #ad97f5;
+  --pressed: #9f8ae2;
+}
+
+.tile-cardio {
+  --surface: var(--cardio);
+  --text: #0c3320;
+  --text-soft: #1f5a3c;
+  --line: #6cc295;
+  --raised: #7dd2a5;
+  --pressed: #6cc295;
+}
+
+.tile-body {
+  --surface: var(--body);
+  --text: #432303;
+  --text-soft: #6b3f10;
+  --line: #e0a055;
+  --raised: #f2b166;
+  --pressed: #e0a055;
+}
+
+/* Hauptwert einer Kachel, die Einheit dahinter steht klein in einem span. */
+.big {
+  font-size: 44px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.big span {
+  font-size: 16px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+@media (min-width: 1024px) {
+  .big {
+    font-size: 56px;
   }
 }
 
@@ -141,9 +178,9 @@ select {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  border-radius: 14px;
-  background: rgb(14 18 36 / 0.6);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--field);
   color: var(--text);
   font: inherit;
   font-size: 16px;
@@ -167,20 +204,21 @@ button,
   justify-content: center;
   min-height: 44px;
   padding: 8px 18px;
-  border: 1px solid rgb(255 255 255 / 0.3);
-  border-radius: 999px;
-  background: rgb(14 18 36 / 0.6);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--field);
   color: var(--text);
   font: inherit;
   text-decoration: none;
   cursor: pointer;
+  transition: background-color 150ms;
 }
 
 button.primary {
   min-height: 48px;
   border-color: transparent;
-  background: var(--accent);
-  color: #0e1224;
+  background: var(--text);
+  color: var(--inverse);
   font-weight: 500;
 }
 
@@ -222,8 +260,8 @@ button:disabled {
 p.error,
 p.notice {
   padding: 8px 14px;
-  border-radius: 14px;
-  background: rgb(14 18 36 / 0.72);
+  border-radius: 12px;
+  background: var(--tile);
 }
 
 p.error {
@@ -231,6 +269,7 @@ p.error {
   align-items: center;
   gap: 10px;
   border: 1px solid var(--danger);
+  background: var(--bg);
 }
 
 /* Karten mit Überschrift, Formularen und Listen (Einstellungen, Verwaltung). */
@@ -249,7 +288,7 @@ p.error {
 }
 
 .card h2 {
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -269,7 +308,7 @@ p.error {
 }
 
 .rows > li + li {
-  border-top: 1px solid var(--glass-border);
+  border-top: 1px solid var(--line);
 }
 
 /* Mit Grundbreite: Wird es daneben eng, rutschen die Knöpfe in die nächste Zeile. */
@@ -302,12 +341,14 @@ p.error {
   cursor: pointer;
 }
 
+/* Ragt um den Innenabstand hinaus, damit die Fläche beim Darüberfahren nicht am Text klebt. */
 .rows .tap {
-  width: 100%;
+  width: calc(100% + 20px);
   min-height: 56px;
-  padding: 9px 0;
+  margin: 0 -10px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 0;
+  border-radius: 12px;
   background: none;
 }
 
@@ -321,7 +362,6 @@ p.error {
 
 .value {
   flex: none;
-  font-variant-numeric: tabular-nums;
 }
 
 .tap::after,
@@ -377,7 +417,7 @@ p.error {
 }
 
 .fold summary h2 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 500;
 }
 
@@ -386,11 +426,20 @@ p.error {
 }
 
 @media (hover: hover) {
-  .tap:hover > span:first-of-type,
-  .link:hover,
-  .title:hover,
-  .fold summary:hover {
-    color: var(--accent);
+  button:hover:not(:disabled),
+  .button:hover,
+  .rows .tap:hover,
+  .link:hover {
+    background: var(--raised);
+  }
+
+  button.primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--text) 88%, var(--surface, var(--bg)));
+  }
+
+  .title:hover::after,
+  .fold summary:hover::after {
+    border-color: var(--text);
   }
 }
 
@@ -404,6 +453,13 @@ p.error {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
   align-items: start;
   gap: var(--gap);
+}
+
+/* Raster am Desktop: Die Seite verteilt ihre Kacheln selbst auf zwölf Spalten. */
+@media (min-width: 1024px) {
+  .twelve {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
 }
 
 .stack {
@@ -438,5 +494,5 @@ input[type='checkbox'] {
   min-height: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--text);
 }

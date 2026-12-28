@@ -44,7 +44,7 @@ Sie liegen auf docker02 unter `/srv/gymdeck-karte`, nicht im Image. [karte.sh](.
 - **Die CSP blieb unverändert.** Die geplante Lockerung für `data:` und `blob:` war nicht nötig: Der Worker ist eine eigene Datei, das Stylesheet
   von MapLibre wird nicht eingebunden, die wenigen nötigen Regeln stehen in `RouteMap.svelte`.
 - **PMTiles liest eigener Code** (`pmtiles.ts`) statt einer weiteren Abhängigkeit.
-- **Beschriftung** zeichnet MapLibre mit der Schrift Inter, die schon im Image liegt. Eigene Schriftkacheln sind nicht nötig.
+- **Beschriftung** zeichnet MapLibre mit der Schrift Bricolage Grotesque, die schon im Image liegt. Eigene Schriftkacheln sind nicht nötig.
 
 ## Testen
 Die Tests erzeugen erfundene Kartendaten (`e2e/karte.ts`) und erfundene Strecken. **Nie echte Strecken verwenden**, auch nicht lokal.

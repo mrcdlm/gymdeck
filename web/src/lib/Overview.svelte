@@ -16,7 +16,7 @@
   }
 </script>
 
-<div class="columns">
+<div class="columns twelve">
   <div class="stack">
     <Next compact />
     <div class="quick" role="group" aria-label="Schnell eintragen">
@@ -41,5 +41,24 @@
   .quick button {
     gap: 8px;
     min-height: 52px;
+  }
+  /* Links Training und Woche, rechts das Gewicht über beide Zeilen, darunter Kraft und Muskeln. */
+  @media (min-width: 1024px) {
+    .columns {
+      grid-template-rows: 1fr;
+      align-items: stretch;
+    }
+    .columns > :global(*) {
+      grid-column: 1 / 8;
+    }
+    .stack {
+      grid-template-rows: 1fr auto;
+    }
+    .columns > :global([aria-labelledby='gewicht']) {
+      grid-area: 1 / 8 / 3 / 13;
+    }
+    .columns > :global([aria-labelledby='muskeln']) {
+      grid-column: 8 / 13;
+    }
   }
 </style>

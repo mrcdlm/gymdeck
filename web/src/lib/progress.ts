@@ -93,8 +93,8 @@ export const setsText = (n: number) => (n === 1 ? '1 Satz' : `${n} Sätze`)
 /** Der letzte Wert ist auch der beste. Nach dem ersten Training sagt das noch nichts. */
 export const isBest = (e: Pick<Strength, 'last' | 'best' | 'workouts'>) => e.workouts > 1 && e.last.score === e.best.score
 
-/** Die drei Übungen mit der größten Steigerung. Solange es keine gibt, die zuletzt trainierten. */
-export const strongest = (list: Strength[]) => list.toSorted((a, b) => (b.changePct ?? -Infinity) - (a.changePct ?? -Infinity) || 0).slice(0, 3)
+/** Die Übungen mit der größten Steigerung. Solange es keine gibt, die zuletzt trainierten. */
+export const strongest = (list: Strength[], count = 3) => list.toSorted((a, b) => (b.changePct ?? -Infinity) - (a.changePct ?? -Infinity) || 0).slice(0, count)
 
 /** Punkte der kleinen Verlaufslinie. Ein einzelner Wert ergibt keine Linie, gleiche Werte liegen in der Mitte. */
 export function sparkline(values: number[], width: number, height: number, edge: number): [x: number, y: number][] {

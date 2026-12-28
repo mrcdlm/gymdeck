@@ -1,8 +1,9 @@
 <script lang="ts">
   import { ApiError, message } from './api'
-  import { changeText, trendText, decimal, kg, longDate, parseKg, shortDate, today } from './format'
+  import { bodyKg, changeText, trendText, longDate, parseKg, shortDate, today } from './format'
   import { append, loadPages, type Page } from './pages'
   import { authed } from './session.svelte'
+  import { wide } from './wide'
   import WeightChart from './WeightChart.svelte'
   import type { Trend, Week } from './weightchart'
 
@@ -21,10 +22,10 @@
 
   /** Vorschlag: der Wert dieses Tages, sonst der letzte. Meistens fehlt dann nur ein Tipp auf − oder +. */
   const suggested = $derived(before ?? latest?.days.reduce((a, b) => (b.date > a.date ? b : a)))
-  const weight = $derived(typed ?? (suggested ? kg(suggested.weightG) : ''))
+  const weight = $derived(typed ?? (suggested ? bodyKg(suggested.weightG, 3) : ''))
 
   function step(by: number) {
-    typed = kg(Math.min(500_000, Math.max(0, (parseKg(weight) ?? 0) + by)))
+    typed = bodyKg(Math.min(500_000, Math.max(0, (parseKg(weight) ?? 0) + by)), 3)
   }
 
   async function run(task: () => Promise<unknown>) {
@@ -83,9 +84,8 @@
   }
 </script>
 
-<div class="columns">
-  <div class="stack">
-    <section class="glass card" aria-labelledby="eintragen">
+<div class={['columns twelve', { chart: latest }]}>
+    <section class="tile card" aria-labelledby="eintragen">
       <h2 id="eintragen">Gewicht eintragen</h2>
       <form onsubmit={save}>
         <div class="weight">
@@ -105,7 +105,7 @@
           <button type="button" aria-label="0,1 kg mehr" disabled={!weight} onclick={() => step(100)}>+</button>
         </div>
         <label>Tag <input type="date" bind:value={date} max={today()} required onchange={() => (confirm = false)} /></label>
-        {#if before}<small>Für diesen Tag stehen schon {kg(before.weightG)} kg da. Speichern ersetzt den Wert.</small>{/if}
+        {#if before}<small>Für diesen Tag stehen schon {bodyKg(before.weightG)} kg da. Speichern ersetzt den Wert.</small>{/if}
         <p class="error" role="alert">{error}</p>
         <div class="buttons">
           <button class="primary" disabled={busy}>Speichern</button>
@@ -115,33 +115,32 @@
     </section>
 
     {#if list && latest}
-      <section class="glass card" aria-labelledby="schnitt">
+      <section class="tile card tile-body mean" aria-labelledby="schnitt">
         <h2 id="schnitt">Wochendurchschnitt</h2>
         <div>
-          <p class="big">{decimal(latest.meanG / 1000, 1)} <span>kg</span></p>
+          <p class="big">{bodyKg(latest.meanG)} <span>kg</span></p>
           <p class="soft">Woche ab {shortDate(latest.monday)}{latest.changeG === null ? '' : ` · ${changeText(latest.changeG)} zur Woche davor`}</p>
           {#if list.trend}<p class="soft">{trendText(list.trend.perWeekG)}</p>{/if}
         </div>
-        <WeightChart weeks={list.entries} trend={list.trend} />
+        <WeightChart weeks={list.entries} trend={list.trend} height={wide.current ? 320 : 170} />
       </section>
     {/if}
-  </div>
 
-  <section class="glass card fold" aria-labelledby="wochen">
+  <section class="tile card fold" aria-labelledby="wochen">
     <h2 id="wochen">Alle Werte</h2>
     {#if list}
       {#each list.entries as w, i (w.monday)}
         <details open={i === 0}>
           <summary>
             <span>Woche ab {shortDate(w.monday)}{w.monday.slice(0, 4)}</span>
-            <span class="value">Ø {decimal(w.meanG / 1000, 1)} kg</span>
+            <span class="value">Ø {bodyKg(w.meanG)} kg</span>
           </summary>
           <ul class="rows">
             {#each w.days as d (d.date)}
               <li>
-                <button class="tap" aria-label="{kg(d.weightG)} kg vom {longDate(d.date)} ändern" onclick={() => pick(d)}>
+                <button class="tap" aria-label="{bodyKg(d.weightG)} kg vom {longDate(d.date)} ändern" onclick={() => pick(d)}>
                   <span>{longDate(d.date)}</span>
-                  <span class="value">{kg(d.weightG)} kg</span>
+                  <span class="value">{bodyKg(d.weightG)} kg</span>
                 </button>
               </li>
             {/each}
@@ -160,17 +159,6 @@
 </div>
 
 <style>
-  .big {
-    font-size: 48px;
-    font-weight: 300;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-  }
-  .big span {
-    font-size: 20px;
-    letter-spacing: 0;
-  }
   .soft {
     color: var(--text-soft);
   }
@@ -183,9 +171,9 @@
   .weight button {
     min-height: 56px;
     padding: 0;
-    border-radius: 14px;
+    border-radius: 12px;
     font-size: 26px;
-    font-weight: 300;
+    font-weight: 500;
     line-height: 1;
     /* Schnelles Tippen soll nicht zoomen. */
     touch-action: manipulation;
@@ -194,7 +182,6 @@
     min-height: 56px;
     font-size: 24px;
     text-align: center;
-    font-variant-numeric: tabular-nums;
   }
   .buttons {
     display: flex;
@@ -203,11 +190,27 @@
   .buttons .primary {
     flex: 1;
   }
+  /* Am Desktop links der Verlauf, rechts die Eingabe und darunter alle Werte. */
+  @media (min-width: 1024px) {
+    .columns {
+      grid-template-rows: auto 1fr;
+    }
+    .columns > * {
+      grid-column: span 6;
+    }
+    .chart > * {
+      grid-column: 8 / 13;
+    }
+    .chart > .mean {
+      grid-area: 1 / 1 / 3 / 8;
+    }
+  }
   details {
     width: 100%;
   }
   details + details {
-    border-top: 1px solid var(--glass-border);
+    margin-top: -14px;
+    border-top: 1px solid var(--line);
   }
   details .rows {
     padding: 0 0 8px 12px;

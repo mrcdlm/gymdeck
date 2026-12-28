@@ -172,7 +172,7 @@
     <p>Übung {list.indexOf(current) + 1} von {list.length}</p>
     <div class="name">
       <h1 bind:this={heading} tabindex="-1">{nameOf(current.exerciseId)}</h1>
-      {#if badge}<Badge {...badge} onColor />{/if}
+      {#if badge}<Badge {...badge} />{/if}
     </div>
     <p class="goal">{running ? 'Ziel heute' : 'Geplant'}: {goalText(current, goal, kind)}</p>
     {#if goal?.lowered}<p>Drei Trainings ohne Fortschritt: Bau mit weniger Gewicht neu auf.</p>{/if}
@@ -196,7 +196,7 @@
   {/key}
 
   {#if last}
-    <section class="glass last" aria-label="Letztes Mal">
+    <section class="tile last" aria-label="Letztes Mal">
       <p>Letztes Mal · {shortDate(last.date)}</p>
       <ul>
         {#each last.sets as s, i (i)}<li>{setText(s, kind)}</li>{/each}
@@ -206,7 +206,7 @@
 
   {#if running && exercise && !exercise.settings?.length}{#key exercise.id}<Settings {exercise} />{/key}{/if}
 
-  {#key current.id}<details class="glass">
+  {#key current.id}<details class="tile">
     <summary>{running ? 'Nur heute ändern' : 'Ändern'}</summary>
     <div class="buttons">
       <button onclick={() => setCount(current.id, 1)}>Ein Satz mehr</button>
@@ -224,7 +224,7 @@
   </header>
   <Rest />
   {#if !running && list.some((e) => workingSets(e).length > 0)}<Summary {workout} {finished} />{/if}
-  <section class="glass card" aria-label="Übungen">
+  <section class="tile card" aria-label="Übungen">
     <ul class="rows">
       {#each list as e, i (e.id)}
         {const k = $derived(gym.exercise(e.exerciseId)?.kind ?? 'weight')}
@@ -253,7 +253,7 @@
     </ul>
     <ExerciseSelect label="Übung hinzufügen" onpick={add} />
   </section>
-  <section class="glass card" aria-label="Angaben">
+  <section class="tile card" aria-label="Angaben">
     <label>Notiz <input value={workout.note} maxlength="2000" autocomplete="off" onchange={(e) => editWorkout({ note: e.currentTarget.value.trim() })} /></label>
     <label>Datum <input type="date" value={workout.date} max={today()} required onchange={(e) => setDate(e.currentTarget)} /></label>
     <button class={{ danger: confirmDelete }} onclick={discard}>
@@ -262,7 +262,7 @@
   </section>
 {/if}
 
-<nav class="glass" aria-label="Training">
+<nav class="tile" aria-label="Training">
   {#if current}
     <button onclick={() => show('')}>Übungen</button>
     {#if running}
@@ -301,7 +301,7 @@
   .pill {
     padding: 6px 12px;
     border-radius: 999px;
-    background: rgb(14 18 36 / 0.6);
+    background: var(--tile);
     font-size: 14px;
     overflow-wrap: anywhere;
   }
@@ -324,9 +324,8 @@
     outline: none;
   }
   .goal {
-    color: var(--accent);
+    color: var(--text);
     font-size: 17px;
-    font-variant-numeric: tabular-nums;
   }
   /* Passt die Markierung nicht neben den Namen, steht sie als Ganzes darunter. */
   .name {
@@ -358,9 +357,8 @@
   .last li {
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.1);
+    background: var(--raised);
     color: var(--text);
-    font-variant-numeric: tabular-nums;
   }
   details {
     padding: 4px 16px;
@@ -382,7 +380,7 @@
   summary::after {
     content: '+';
     font-size: 24px;
-    font-weight: 300;
+    font-weight: 500;
   }
   details[open] summary::after {
     content: '−';
@@ -412,7 +410,6 @@
   .rows > li > .count {
     flex: none;
     color: var(--text-soft);
-    font-variant-numeric: tabular-nums;
   }
   .count svg {
     width: 18px;
@@ -440,12 +437,13 @@
     max-width: 560px;
     margin: 0 auto;
     padding: 8px;
-    background: rgb(14 18 36 / 0.8);
+    background: var(--tile);
+    outline: 6px solid var(--bg);
   }
   nav button {
     flex: 1;
     min-height: 52px;
-    border-radius: 16px;
+    border-radius: 12px;
   }
   nav .primary {
     flex: 2;

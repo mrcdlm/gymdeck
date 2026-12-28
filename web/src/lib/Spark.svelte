@@ -17,13 +17,13 @@
   }
   polyline {
     fill: none;
-    stroke: var(--gym);
-    stroke-width: 1.8;
+    stroke: var(--chart);
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
   circle {
-    fill: var(--gym);
+    fill: var(--chart);
   }
   /* Auf sehr schmalen Bildschirmen geht der Name vor. */
   @media (max-width: 374px) {

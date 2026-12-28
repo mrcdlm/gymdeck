@@ -1,7 +1,7 @@
 <script lang="ts">
   import { message } from './api'
   import Badge from './Badge.svelte'
-  import { longDate } from './format'
+  import { longDate, pastDate } from './format'
   import { gym, loadOlder } from './gym.svelte'
   import Next from './Next.svelte'
   import { navigate } from './router.svelte'
@@ -26,14 +26,14 @@
   }
 </script>
 
-<div class="columns">
+<div class="columns twelve">
   <div class="stack">
     <Next />
-    {#if gym.overview}<a class="glass link" href="/plaene" onclick={navigate}>Pläne und Übungen bearbeiten</a>{/if}
+    {#if gym.overview}<a class="tile link" href="/plaene" onclick={navigate}>Pläne und Übungen bearbeiten</a>{/if}
   </div>
 
   {#if list.length}
-    <section class="glass card" aria-labelledby="bisher">
+    <section class="tile card" aria-labelledby="bisher">
       <h2 id="bisher">Bisherige Trainings</h2>
       <ul class="rows">
         {#each list as w (w.id)}
@@ -41,7 +41,7 @@
             <button class="tap" aria-label="{w.dayName} vom {longDate(w.date)} öffnen" onclick={() => (gym.selected = w.id)}>
               <span>
                 {w.dayName}
-                <small>{longDate(w.date)}</small>
+                <small>{pastDate(w.date)}</small>
                 {#if isRunning(w)}<div><Badge kind="note" text="Nicht abgeschlossen" /></div>{/if}
               </span>
               <span class="value">{sets(activeExercises(w).flatMap(workingSets).length)}</span>
@@ -55,9 +55,16 @@
   {/if}
 </div>
 
-
 <style>
   li div {
     margin-top: 4px;
+  }
+  @media (min-width: 1024px) {
+    .stack {
+      grid-column: span 7;
+    }
+    section {
+      grid-column: span 5;
+    }
   }
 </style>

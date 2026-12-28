@@ -6,6 +6,9 @@ export const decimal = (n: number, digits: number) => n.toLocaleString('de-DE', 
 /** Gramm als „82,5“. */
 export const kg = (grams: number) => decimal(grams / 1000, 3)
 
+/** Körpergewicht immer mit Nachkommastelle, z. B. „80,0“. most: mehr Stellen, wenn nichts verloren gehen darf. */
+export const bodyKg = (grams: number, most = 1) => (grams / 1000).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: most, useGrouping: false })
+
 /** Liest „82,5“ oder „82.5“ als Gramm. Ungültiges ergibt null. */
 export function parseKg(text: string): number | null {
   const clean = text.trim().replace(',', '.')
@@ -18,10 +21,10 @@ export function parseCount(text: string): number | null {
   return /^\s*\d{1,5}\s*$/.test(text) ? Number(text) : null
 }
 
-/** Veränderung als „−0,5 kg“, „+1,2 kg“ oder „unverändert“, auf 100 g genau. */
+/** Veränderung des Körpergewichts als „−0,5 kg“, „+1,2 kg“ oder „unverändert“, auf 100 g genau. */
 export function changeText(grams: number): string {
   const n = Math.round(grams / 100) / 10
-  return n === 0 ? 'unverändert' : `${n > 0 ? '+' : '−'}${decimal(Math.abs(n), 1)} kg`
+  return n === 0 ? 'unverändert' : `${n > 0 ? '+' : '−'}${bodyKg(Math.abs(n) * 1000)} kg`
 }
 
 /** Trend über mehrere Wochen, z. B. „Trend: −0,4 kg pro Woche“. */
@@ -35,6 +38,10 @@ export const shortDate = (date: string) => `${date.slice(8, 10)}.${date.slice(5,
 
 export const longDate = (date: string) =>
   new Date(`${date}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
+
+/** „2026-01-05“ als „Mo., 5. Jan.“, in anderen Jahren mit Jahr. */
+export const pastDate = (date: string, now = today()) =>
+  new Date(`${date}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short', ...(date.slice(0, 4) !== now.slice(0, 4) && { year: 'numeric' }) })
 
 /** „2026-01-05“ als „Mo., 05.01.“ */
 export const dayDate = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })

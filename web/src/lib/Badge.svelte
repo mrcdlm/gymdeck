@@ -2,7 +2,7 @@
   import type { BadgeIcon, BadgeInfo, BadgeKind } from './badge'
 
   interface Props extends BadgeInfo {
-    /** Steht auf buntem Grund, z. B. direkt über dem Sonnenuntergang: dunkle Fläche statt Rand. */
+    /** Steht auf einer gefüllten Kachel: dunkle Fläche statt Rand. */
     onColor?: boolean
     /** In schmalen Karten nur das Zeichen. Vorgelesen wird der Text trotzdem. Die Karte braucht container-type. */
     short?: boolean
@@ -41,6 +41,7 @@
     letter-spacing: 0;
     line-height: 20px;
     white-space: nowrap;
+    vertical-align: middle;
   }
   .good {
     --kind: var(--cardio);
@@ -52,14 +53,15 @@
     --kind: var(--danger);
   }
   .best {
-    --kind: var(--best);
+    --kind: var(--hint);
     border-color: transparent;
-    background: var(--best);
+    background: var(--hint);
     color: #2e2800;
   }
+  /* Gefüllte Kacheln setzen --text-soft dunkel, hier gelten wieder die hellen Werte. */
   .onColor {
     border-color: transparent;
-    background: #1b1722;
+    background: var(--bg);
     color: var(--kind);
   }
   svg {

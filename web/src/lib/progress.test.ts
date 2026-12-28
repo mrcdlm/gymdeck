@@ -48,7 +48,7 @@ describe('strengthChart', () => {
     const c = strengthChart([point('2026-01-01', 100_000), point('2026-01-03', 110_000), point('2026-01-11', 120_000)], 'oneRepMax', box)
     expect(c.points.map((p) => p.x)).toEqual([0, 20, 100])
     expect(c.points.map((p) => p.y)).toEqual([100, 50, 0])
-    expect(c.ticks.map((t) => t.n)).toEqual([100_000, 105_000, 110_000, 115_000, 120_000])
+    expect(c.ticks.map((t) => t.n)).toEqual([100_000, 110_000, 120_000])
   })
   it('kommt mit einem Tag zurecht', () => {
     expect(strengthChart([point('2026-01-01', 10)], 'reps', box).points[0]!.x).toBe(50)

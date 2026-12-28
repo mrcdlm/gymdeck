@@ -38,7 +38,7 @@
 
 <p class="error" role="alert">{error}</p>
 {#if data}
-  <section class="glass card" aria-labelledby="verlauf">
+  <section class="tile card" aria-labelledby="verlauf">
     <h2 id="verlauf">{data.name}</h2>
     {#if s}
       {const [value, unit] = $derived(scoreParts(s.measure, s.last.score))}
@@ -57,7 +57,7 @@
   </section>
 
   {#if s}
-    <section class="glass card" aria-labelledby="trainings">
+    <section class="tile card" aria-labelledby="trainings">
       <h2 id="trainings">Bester Satz je Training</h2>
       <ul class="rows">
         {#each all ? newest : newest.slice(0, FEW) as p (p.workoutId)}
@@ -73,23 +73,12 @@
     </section>
   {/if}
 {:else}
-  <section class="glass card">
+  <section class="tile card">
     {#if error}<button onclick={load}>Erneut versuchen</button>{:else}<p role="status">Moment …</p>{/if}
   </section>
 {/if}
 
 <style>
-  .big {
-    font-size: 48px;
-    font-weight: 300;
-    letter-spacing: -0.02em;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-  }
-  .big span {
-    font-size: 20px;
-    letter-spacing: 0;
-  }
   .soft {
     color: var(--text-soft);
   }

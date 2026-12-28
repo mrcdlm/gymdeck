@@ -91,7 +91,7 @@ test('Körpergewicht: ein Wert am Tag, Durchschnitt je Woche', async ({ browser,
   await expect(page.getByRole('alert').filter({ hasText: '80,5' })).toBeVisible()
   await enter('2026-01-05', '81')
   // Danach steht der letzte Wert schon da, meistens genügt ein Tipp auf − oder +.
-  await expect(page.getByLabel('Gewicht in kg')).toHaveValue('81')
+  await expect(page.getByLabel('Gewicht in kg')).toHaveValue('81,0')
   await page.getByRole('button', { name: '0,1 kg weniger' }).tap()
   await page.getByRole('button', { name: '0,1 kg weniger' }).tap()
   await page.getByRole('button', { name: '0,1 kg mehr' }).tap()

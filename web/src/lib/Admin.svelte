@@ -93,12 +93,12 @@
 <p class="notice" role="status" aria-label="Meldung">{notice}</p>
 
 {#if session.user && !session.user.totp}
-  <section class="glass card">
+  <section class="tile card">
     <p><strong>Tipp:</strong> Schalte für dieses Admin-Konto in den Einstellungen den zweiten Faktor ein.</p>
   </section>
 {/if}
 
-<section class="glass card" aria-labelledby="benutzer">
+<section class="tile card" aria-labelledby="benutzer">
   <h2 id="benutzer">Benutzer</h2>
   {#if fresh}
     <p>Neues Passwort für {fresh.name}, wird <strong>nur jetzt</strong> angezeigt:</p>
@@ -138,7 +138,7 @@
 </section>
 
 {#if system}
-  <section class="glass card" aria-labelledby="system">
+  <section class="tile card" aria-labelledby="system">
     <h2 id="system">System</h2>
     <dl>
       <div><dt>Version</dt><dd>{system.version}</dd></div>
@@ -151,7 +151,7 @@
     <button onclick={backup} disabled={busy}>Backup jetzt anlegen</button>
   </section>
 
-  <section class="glass card" aria-labelledby="sicherheit">
+  <section class="tile card" aria-labelledby="sicherheit">
     <h2 id="sicherheit">Sicherheit</h2>
     <dl>
       <div><dt>Deine IP</dt><dd>{system.yourIp}</dd></div>
@@ -183,7 +183,7 @@
     padding: 8px 0;
   }
   dl div + div {
-    border-top: 1px solid var(--glass-border);
+    border-top: 1px solid var(--line);
   }
   dt {
     color: var(--text-soft);
@@ -192,7 +192,6 @@
     margin: 0;
     text-align: right;
     overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
   }
   .warning {
     color: var(--hint);

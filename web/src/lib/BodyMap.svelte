@@ -144,7 +144,7 @@
     z-index: 1;
     padding: 4px 10px;
     border-radius: 8px;
-    background: #1b1722;
+    background: var(--bg);
     font-size: 13px;
     white-space: nowrap;
     pointer-events: none;

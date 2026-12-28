@@ -78,7 +78,7 @@
 
 <p class="error" role="alert">{error}</p>
 
-<section class="glass card" aria-labelledby="schluessel">
+<section class="tile card" aria-labelledby="schluessel">
   <h2 id="schluessel">Automatisch senden</h2>
   <p>Ein Kurzbefehl auf dem iPhone schickt deine Ausdauer-Workouts von der Apple Watch an gymdeck. Dafür braucht er die Adresse und einen Schlüssel. Der Schlüssel darf nur Workouts abliefern und nichts lesen.</p>
   {#if tokens?.length}
@@ -103,7 +103,7 @@
   {/if}
 </section>
 
-<section class="glass fold" aria-labelledby="kurzbefehl">
+<section class="tile fold" aria-labelledby="kurzbefehl">
   <details>
     <summary><h2 id="kurzbefehl">Kurzbefehl einrichten</h2></summary>
     <div class="card">
@@ -140,7 +140,7 @@
   </details>
 </section>
 
-<section class="glass card" aria-labelledby="nachholen">
+<section class="tile card" aria-labelledby="nachholen">
   <h2 id="nachholen">Nachholen</h2>
   <p>Ältere Workouts kommen mit dem Export aus der App Health auf einmal herein.</p>
   <a class="button" href="/daten" onclick={navigate}>Zum Import</a>

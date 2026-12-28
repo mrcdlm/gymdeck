@@ -51,7 +51,7 @@ export async function expectFits(page: Page) {
       const problems = document.documentElement.scrollWidth > width ? [`Seite ist ${document.documentElement.scrollWidth} px breit`] : []
       const main = document.querySelector('main')
       const inner = main ? main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight) : width
-      for (const card of document.querySelectorAll('main .glass:not(nav)')) {
+      for (const card of document.querySelectorAll('main .tile:not(nav)')) {
         const { right } = card.getBoundingClientRect()
         if (card.checkVisibility() && right > inner + 0.5) problems.push(`Karte ${card.className} ragt bis ${right} statt ${inner} px`)
       }

@@ -49,7 +49,7 @@
 
 <main>
   <h1>{title}</h1>
-  <form class="glass" onsubmit={submit}>
+  <form class="tile" onsubmit={submit}>
     {#if mode === 'setup'}
       <p>Willkommen bei gymdeck. Der Einrichtungscode steht im Log des Containers.</p>
       <label>Einrichtungscode <input bind:value={code} required autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
@@ -105,8 +105,8 @@
     gap: var(--gap);
   }
   h1 {
-    font-size: 34px;
-    font-weight: 400;
+    font-size: 32px;
+    font-weight: 500;
     letter-spacing: -0.02em;
     padding: 0 4px;
   }

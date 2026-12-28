@@ -19,13 +19,13 @@
   )
 </script>
 
-<section class="glass card" aria-labelledby="woche">
+<section class="tile card" aria-labelledby="woche">
   <a class="title" href="/kalender" onclick={navigate}><h2 id="woche">Diese Woche</h2></a>
   <ul>
     {#each week as date, i (date)}
       {const g = $derived(shown.workouts.some((w) => w.date === date))}
       {const c = $derived(shown.cardio.some((e) => e.date === date))}
-      <li class={{ today: date === now, later: date > now }} aria-label="{longDate(date)}: {[g && 'Gym', c && 'Ausdauer'].filter(Boolean).join(' und ') || (date > now ? 'noch offen' : 'Pause')}">
+      <li class={{ today: date === now, entry: g || c, later: date > now }} aria-label="{longDate(date)}: {[g && 'Gym', c && 'Ausdauer'].filter(Boolean).join(' und ') || (date > now ? 'noch offen' : 'Pause')}">
         <span aria-hidden="true">{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][i]}<b>{Number(date.slice(8))}</b></span>
         <Marks gym={g} cardio={c} />
       </li>
@@ -53,7 +53,6 @@
     padding: 8px 0;
     border: 2px solid transparent;
     border-radius: 12px;
-    background: rgb(255 255 255 / 0.06);
     font-size: 14px;
   }
   li span {
@@ -67,7 +66,6 @@
   b {
     font-size: 16px;
     font-weight: 400;
-    font-variant-numeric: tabular-nums;
   }
   .today {
     border-color: var(--text);
@@ -76,8 +74,10 @@
     color: var(--text);
     font-weight: 700;
   }
+  .entry {
+    background: var(--raised);
+  }
   .later {
-    background: none;
     color: var(--text-soft);
   }
 </style>

@@ -47,7 +47,7 @@
 </script>
 
 {#if rest.current}
-  <section class={['glass', { over }]} aria-label="Pause">
+  <section class={['tile', { over }]} aria-label="Pause">
     <div class="time">
       <span>{over ? 'Pause vorbei' : 'Pause'}</span>
       <strong role="timer">{over ? `+${clock(Math.floor(-left))}` : clock(left)}</strong>
@@ -79,12 +79,12 @@
   strong {
     color: var(--text);
     font-size: 32px;
-    font-weight: 300;
+    font-weight: 500;
     line-height: 1.15;
-    font-variant-numeric: tabular-nums;
   }
   .over {
-    border-color: var(--hint);
+    outline: 1px solid var(--hint);
+    outline-offset: -1px;
   }
   .over .time {
     color: var(--hint);
@@ -93,11 +93,11 @@
     height: 6px;
     overflow: hidden;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.15);
+    background: var(--raised);
   }
   .track div {
     height: 100%;
-    background: var(--accent);
+    background: var(--gym);
   }
   .over .track div {
     background: var(--hint);

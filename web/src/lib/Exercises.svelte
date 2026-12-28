@@ -114,7 +114,7 @@
   </ul>
 {/snippet}
 
-<section class="glass card" aria-labelledby="uebungen">
+<section class="tile card" aria-labelledby="uebungen">
   <h2 id="uebungen">Übungen</h2>
   {#if isNew && form}{@render editor(form)}{:else}<button onclick={create}>Neue Übung</button>{/if}
   {@render rows(all.filter((e) => !e.archived))}

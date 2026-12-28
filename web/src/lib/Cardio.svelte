@@ -3,6 +3,7 @@
   import { type Cardio, type CardioForm, cardioText, distanceText, durationText, emptyForm, fromForm, toForm, types } from './cardio'
   import { longDate, today } from './format'
   import { takeCardio } from './handover'
+  import Marks from './Marks.svelte'
   import { append, loadPages, type Page } from './pages'
   import { navigate } from './router.svelte'
   import { authed } from './session.svelte'
@@ -106,17 +107,17 @@
   </form>
 {/snippet}
 
-<div class="columns">
+<div class="columns twelve">
   {#if form}
-    <section class="glass card" aria-labelledby="formular">{@render editor(form)}</section>
+    <section class="tile card" aria-labelledby="formular">{@render editor(form)}</section>
   {:else}
-    <section class="glass card" aria-labelledby="neu">
+    <section class="tile card" aria-labelledby="neu">
       <h2 id="neu">Neue Einheit</h2>
       <button class="primary wide" disabled={!list} onclick={() => edit()}>Einheit eintragen</button>
     </section>
   {/if}
 
-  <section class="glass card" aria-labelledby="einheiten">
+  <section class="tile card" aria-labelledby="einheiten">
     <h2 id="einheiten">Bisherige Einheiten</h2>
     {#if !form}<p class="error" role="alert">{error}</p>{/if}
     {#if list}
@@ -126,7 +127,7 @@
           <li>
             <button class="tap" aria-label="{types[e.type]} vom {longDate(e.date)} ändern" onclick={() => edit(e)}>
               <span>
-                {types[e.type]}
+                <span class="name"><Marks gym={false} cardio />{types[e.type]}</span>
                 <small>{longDate(e.date)}{e.time ? `, ${e.time} Uhr` : ''}</small>
                 <small>{cardioText({ ...e, ...(e.distanceM ? { distanceM: null } : { durationS: null }) })}</small>
                 {#if e.note}<small>{e.note}</small>{/if}
@@ -148,6 +149,19 @@
 </div>
 
 <style>
+  @media (min-width: 1024px) {
+    section {
+      grid-column: span 5;
+    }
+    section:last-child {
+      grid-column: span 7;
+    }
+  }
+  .name {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .wide {
     width: 100%;
   }

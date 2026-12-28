@@ -31,7 +31,7 @@ describe('weightChart', () => {
   it('zeichnet die Trendlinie zwischen erstem und letztem Tag', () => {
     const c = weightChart(weeks, '2026-01-18', 12, box, { from: '2026-01-05', to: '2026-01-18', fromG: 81_500, toG: 79_500, perWeekG: -1000 })
     expect(c.trend.map((p) => p.x)).toEqual([0, 100])
-    expect(c.trend.map((p) => p.y)).toEqual([0, 100])
+    expect(c.trend.map((p) => Math.round(p.y))).toEqual([17, 83])
     expect(weightChart(weeks, '2026-01-18', 12, box).trend).toEqual([])
   })
   it('kommt mit einem oder keinem Wert zurecht', () => {

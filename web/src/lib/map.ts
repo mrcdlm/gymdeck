@@ -29,42 +29,42 @@ addProtocol('gymdeck', async ({ url }, abort) => {
   return { data: data ?? new ArrayBuffer(0) }
 })
 
-const font = { 'text-font': ['Inter Variable'] }
+const font = { 'text-font': ['Bricolage Grotesque Variable'] }
 const label: ExpressionSpecification = ['coalesce', ['get', 'name:de'], ['get', 'name']]
-const halo = { 'text-halo-color': '#0e1224', 'text-halo-width': 1.4 }
+const halo = { 'text-halo-color': '#1b1722', 'text-halo-width': 1.4 }
 const kind = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]]
 /** Breite in Pixeln je Zoomstufe: Zoom, Breite, Zoom, Breite … */
 const width = (...stops: number[]): ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], ...stops] as unknown as ExpressionSpecification
 
-/** Ruhige, dunkle Karte passend zur App. Ebenen und Arten beschreibt https://docs.protomaps.com/basemaps/layers */
+/** Ruhige, dunkle Karte in den Pflaumentönen der App, nur Wasser ist blau. Ebenen und Arten beschreibt https://docs.protomaps.com/basemaps/layers */
 const baseLayers: LayerSpecification[] = [
-  { id: 'land', type: 'background', paint: { 'background-color': '#1c2742' } },
-  { id: 'cover', type: 'fill', source: 'karte', 'source-layer': 'landcover', filter: kind('forest', 'grassland', 'scrub'), paint: { 'fill-color': '#1d3541', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 7, 0] } },
+  { id: 'land', type: 'background', paint: { 'background-color': '#262030' } },
+  { id: 'cover', type: 'fill', source: 'karte', 'source-layer': 'landcover', filter: kind('forest', 'grassland', 'scrub'), paint: { 'fill-color': '#28332f', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 7, 0] } },
   {
     id: 'green',
     type: 'fill',
     source: 'karte',
     'source-layer': 'landuse',
     filter: kind('national_park', 'park', 'cemetery', 'nature_reserve', 'forest', 'wood', 'scrub', 'grassland', 'grass', 'golf_course', 'allotments', 'village_green', 'playground'),
-    paint: { 'fill-color': ['match', ['get', 'kind'], ['forest', 'wood'], '#1c3a40', '#1f3344'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 8, 1] },
+    paint: { 'fill-color': ['match', ['get', 'kind'], ['forest', 'wood'], '#26332f', '#2a3033'], 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 8, 1] },
   },
-  { id: 'water', type: 'fill', source: 'karte', 'source-layer': 'water', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#14466b' } },
-  { id: 'river', type: 'line', source: 'karte', 'source-layer': 'water', filter: kind('river', 'stream', 'canal'), paint: { 'line-color': '#14466b', 'line-width': width(8, 0.5, 14, 2, 18, 8) } },
-  { id: 'buildings', type: 'fill', source: 'karte', 'source-layer': 'buildings', minzoom: 13, paint: { 'fill-color': '#2c3858', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 1] } },
-  { id: 'path', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 12, filter: kind('path', 'other'), paint: { 'line-color': '#6f7ca1', 'line-width': width(12, 0.4, 15, 1.2, 18, 3), 'line-dasharray': [3, 2] } },
-  { id: 'rail', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 10, filter: kind('rail'), paint: { 'line-color': '#4b5678', 'line-width': width(10, 0.4, 15, 1.4), 'line-dasharray': [5, 2] } },
-  { id: 'minor', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 11, filter: kind('minor_road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#46557f', 'line-width': width(11, 0.4, 14, 1.8, 18, 12) } },
-  { id: 'major', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 7, filter: kind('major_road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5d6d9d', 'line-width': width(7, 0.3, 11, 1.4, 14, 3.5, 18, 18) } },
-  { id: 'highway', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 5, filter: kind('highway'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#7f8cc0', 'line-width': width(5, 0.5, 9, 1.5, 14, 5, 18, 22) } },
-  { id: 'border', type: 'line', source: 'karte', 'source-layer': 'boundaries', filter: ['<=', ['get', 'kind_detail'], 4], paint: { 'line-color': '#8b94b8', 'line-width': ['match', ['get', 'kind_detail'], 2, 1.4, 0.7], 'line-opacity': 0.6, 'line-dasharray': [4, 3] } },
+  { id: 'water', type: 'fill', source: 'karte', 'source-layer': 'water', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#1d4a6e' } },
+  { id: 'river', type: 'line', source: 'karte', 'source-layer': 'water', filter: kind('river', 'stream', 'canal'), paint: { 'line-color': '#1d4a6e', 'line-width': width(8, 0.5, 14, 2, 18, 8) } },
+  { id: 'buildings', type: 'fill', source: 'karte', 'source-layer': 'buildings', minzoom: 13, paint: { 'fill-color': '#3a3149', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 13, 0, 14.5, 1] } },
+  { id: 'path', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 12, filter: kind('path', 'other'), paint: { 'line-color': '#8f849e', 'line-width': width(12, 0.4, 15, 1.2, 18, 3), 'line-dasharray': [3, 2] } },
+  { id: 'rail', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 10, filter: kind('rail'), paint: { 'line-color': '#63577a', 'line-width': width(10, 0.4, 15, 1.4), 'line-dasharray': [5, 2] } },
+  { id: 'minor', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 11, filter: kind('minor_road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#54486a', 'line-width': width(11, 0.4, 14, 1.8, 18, 12) } },
+  { id: 'major', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 7, filter: kind('major_road'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#74678f', 'line-width': width(7, 0.3, 11, 1.4, 14, 3.5, 18, 18) } },
+  { id: 'highway', type: 'line', source: 'karte', 'source-layer': 'roads', minzoom: 5, filter: kind('highway'), layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#9a8bb8', 'line-width': width(5, 0.5, 9, 1.5, 14, 5, 18, 22) } },
+  { id: 'border', type: 'line', source: 'karte', 'source-layer': 'boundaries', filter: ['<=', ['get', 'kind_detail'], 4], paint: { 'line-color': '#a79bb8', 'line-width': ['match', ['get', 'kind_detail'], 2, 1.4, 0.7], 'line-opacity': 0.6, 'line-dasharray': [4, 3] } },
 ]
 
 const labelLayers: LayerSpecification[] = [
   { id: 'river-name', type: 'symbol', source: 'karte', 'source-layer': 'water', minzoom: 12, filter: kind('river', 'canal'), layout: { ...font, 'text-field': label, 'text-size': 12, 'symbol-placement': 'line' }, paint: { 'text-color': '#8fc3ee', ...halo } },
-  { id: 'road-name', type: 'symbol', source: 'karte', 'source-layer': 'roads', minzoom: 14, filter: kind('major_road', 'minor_road'), layout: { ...font, 'text-field': label, 'text-size': 12, 'symbol-placement': 'line' }, paint: { 'text-color': '#c3cbe6', ...halo } },
+  { id: 'road-name', type: 'symbol', source: 'karte', 'source-layer': 'roads', minzoom: 14, filter: kind('major_road', 'minor_road'), layout: { ...font, 'text-field': label, 'text-size': 12, 'symbol-placement': 'line' }, paint: { 'text-color': '#cfc5da', ...halo } },
   { id: 'lake-name', type: 'symbol', source: 'karte', 'source-layer': 'water', minzoom: 11, filter: ['all', ['==', ['geometry-type'], 'Point'], kind('lake', 'water')], layout: { ...font, 'text-field': label, 'text-size': 12, 'text-max-width': 7 }, paint: { 'text-color': '#8fc3ee', ...halo } },
-  { id: 'peak', type: 'symbol', source: 'karte', 'source-layer': 'pois', minzoom: 11, filter: kind('peak'), layout: { ...font, 'text-field': ['concat', '▲ ', label], 'text-size': 12 }, paint: { 'text-color': '#ffd28a', ...halo } },
-  { id: 'district', type: 'symbol', source: 'karte', 'source-layer': 'places', minzoom: 11, filter: kind('neighbourhood', 'macrohood'), layout: { ...font, 'text-field': label, 'text-size': 12, 'text-max-width': 7 }, paint: { 'text-color': '#c3cbe6', ...halo } },
+  { id: 'peak', type: 'symbol', source: 'karte', 'source-layer': 'pois', minzoom: 11, filter: kind('peak'), layout: { ...font, 'text-field': ['concat', '▲ ', label], 'text-size': 12 }, paint: { 'text-color': '#e0d6ff', ...halo } },
+  { id: 'district', type: 'symbol', source: 'karte', 'source-layer': 'places', minzoom: 11, filter: kind('neighbourhood', 'macrohood'), layout: { ...font, 'text-field': label, 'text-size': 12, 'text-max-width': 7 }, paint: { 'text-color': '#cfc5da', ...halo } },
   {
     id: 'town',
     type: 'symbol',
@@ -72,18 +72,18 @@ const labelLayers: LayerSpecification[] = [
     'source-layer': 'places',
     filter: kind('locality'),
     layout: { ...font, 'text-field': label, 'text-max-width': 8, 'symbol-sort-key': ['-', 0, ['coalesce', ['get', 'population_rank'], 0]], 'text-size': ['interpolate', ['linear'], ['coalesce', ['get', 'population_rank'], 0], 4, 13, 11, 19] },
-    paint: { 'text-color': '#ffffff', ...halo },
+    paint: { 'text-color': '#f6f2fa', ...halo },
   },
 ]
 
-const ROUTE = '#7ee0b0'
+const ROUTE = '#8fe0b4'
 const routeLayers: LayerSpecification[] = [
-  { id: 'route-edge', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0e1224', 'line-width': width(8, 5, 14, 9, 18, 14), 'line-opacity': 0.8 } },
+  { id: 'route-edge', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#1b1722', 'line-width': width(8, 5, 14, 9, 18, 14), 'line-opacity': 0.8 } },
   { id: 'route', type: 'line', source: 'routes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ROUTE, 'line-width': width(8, 3, 14, 5, 18, 8) } },
 ]
 const endLayers: LayerSpecification[] = [
-  { id: 'end', type: 'circle', source: 'ends', paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#0e1224', 'circle-stroke-width': 2.5 } },
-  { id: 'end-name', type: 'symbol', source: 'ends', layout: { ...font, 'text-field': ['get', 'name'], 'text-size': 14, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-allow-overlap': true }, paint: { 'text-color': '#ffffff', ...halo } },
+  { id: 'end', type: 'circle', source: 'ends', paint: { 'circle-radius': 7, 'circle-color': ['get', 'color'], 'circle-stroke-color': '#1b1722', 'circle-stroke-width': 2.5 } },
+  { id: 'end-name', type: 'symbol', source: 'ends', layout: { ...font, 'text-field': ['get', 'name'], 'text-size': 14, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-allow-overlap': true }, paint: { 'text-color': '#f6f2fa', ...halo } },
 ]
 
 const meets = (a: Bounds, b: Bounds) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]
@@ -93,7 +93,7 @@ function ends(lines: Position[][]) {
   const [start, end] = [lines[0]![0]!, lines.at(-1)!.at(-1)!]
   const meters = Math.hypot((start[0] - end[0]) * Math.cos((start[1] * Math.PI) / 180), start[1] - end[1]) * 111_320
   const point = (coordinates: Position, name: string, color: string) => ({ type: 'Feature' as const, properties: { name, color }, geometry: { type: 'Point' as const, coordinates } })
-  return meters < 60 ? [point(start, 'Start und Ziel', '#ffffff')] : [point(end, 'Ziel', '#ffffff'), point(start, 'Start', ROUTE)]
+  return meters < 60 ? [point(start, 'Start und Ziel', '#f6f2fa')] : [point(end, 'Ziel', '#f6f2fa'), point(start, 'Start', ROUTE)]
 }
 
 interface Options {
@@ -114,13 +114,13 @@ export async function openMap({ container, routes, terrain, tilted, single, onpi
     // Ohne Gelände bleibt die Karte flach, aber nutzbar.
     terrain ? archives.gelaende.header().catch(() => null) : null,
     // Die Beschriftung zeichnet MapLibre mit der Schrift der App.
-    document.fonts.load('400 16px "Inter Variable"').catch(() => null),
+    document.fonts.load('400 16px "Bricolage Grotesque Variable"').catch(() => null),
   ])
   if (!routes.some((r) => meets(boundsOf(r.lines), base.bounds))) return null
   const bounds = boundsOf(routes.flatMap((r) => r.lines))
 
   const tiles = (name: keyof typeof archives, h: typeof base) => ({ tiles: [`gymdeck://${name}/{z}/{x}/{y}`], minzoom: h.minZoom, maxzoom: h.maxZoom, bounds: h.bounds })
-  const shade: LayerSpecification = { id: 'shade', type: 'hillshade', source: 'gelaende', paint: { 'hillshade-exaggeration': 0.4, 'hillshade-shadow-color': '#080c1c', 'hillshade-highlight-color': '#6f83bd', 'hillshade-accent-color': '#0e1224' } }
+  const shade: LayerSpecification = { id: 'shade', type: 'hillshade', source: 'gelaende', paint: { 'hillshade-exaggeration': 0.4, 'hillshade-shadow-color': '#0d0a12', 'hillshade-highlight-color': '#8a7aa8', 'hillshade-accent-color': '#1b1722' } }
   const style: StyleSpecification = {
     version: 8,
     sources: {
@@ -133,7 +133,7 @@ export async function openMap({ container, routes, terrain, tilted, single, onpi
       ends: { type: 'geojson', data: { type: 'FeatureCollection', features: single ? ends(routes[0]!.lines) : [] } },
     },
     layers: [...baseLayers.slice(0, 3), ...(heights ? [shade] : []), ...baseLayers.slice(3), ...routeLayers, ...labelLayers, ...endLayers],
-    sky: { 'sky-color': '#2c3f73', 'horizon-color': '#b48aa0', 'fog-color': '#1c2742', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.7 },
+    sky: { 'sky-color': '#372f44', 'horizon-color': '#6b5c86', 'fog-color': '#262030', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.6, 'fog-ground-blend': 0.7 },
   }
 
   const PITCH = 58

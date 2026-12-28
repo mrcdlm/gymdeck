@@ -40,6 +40,20 @@ test('Übersicht: was ansteht, die Woche, das Gewicht und schnelles Eintragen', 
   await expect(weight.getByRole('img', { name: /^Gewichtsverlauf seit/ })).toBeVisible()
   await expectFits(page)
 
+  // Am Desktop stehen zusätzlich die Ziele in der Kachel, und das Dock ist eine Menüzeile oben.
+  const goals = page.getByRole('list', { name: 'Ziele' })
+  const dock = page.getByRole('navigation', { name: 'Ansichten' })
+  await expect(goals).toHaveCount(0)
+  const phone = page.viewportSize()!
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(goals.getByRole('listitem')).toHaveCount(6)
+  await expect(page.getByRole('region', { name: 'Nächstes Training' })).toContainText('und 1 weitere')
+  expect((await dock.boundingBox())!.y).toBeLessThan(40)
+  await expect(page.getByRole('link', { name: 'Einstellungen' })).toHaveCount(1)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280)
+  await page.setViewportSize(phone)
+  await expect(goals).toHaveCount(0)
+
   await page.getByRole('button', { name: 'Ausdauer' }).tap()
   await expect(page.getByRole('form', { name: 'Neue Einheit' })).toBeVisible()
   await page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: 'Übersicht' }).tap()

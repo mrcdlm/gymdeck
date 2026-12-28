@@ -67,8 +67,8 @@
 </script>
 
 <ProgressTabs />
-<div class="columns">
-  <section class="glass card" aria-labelledby="monat">
+<div class="columns twelve">
+  <section class="tile card" aria-labelledby="monat">
     <div class="head">
       <button aria-label="Voriger Monat" onclick={() => turn(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
       <h2 id="monat" aria-live="polite">{monthName(month)}</h2>
@@ -97,7 +97,7 @@
     <p class="legend"><Marks gym cardio={false} /> Gym <Marks gym={false} cardio /> Ausdauer</p>
   </section>
 
-  <section class="glass card" aria-labelledby="eintraege">
+  <section class="tile card" aria-labelledby="eintraege">
     <h2 id="eintraege">{day ? longDate(day) : `Einheiten im ${monthName(month).split(' ')[0]}`}</h2>
     {#if day}
       <button onclick={() => (day = '')}>Ganzen Monat zeigen</button>
@@ -132,6 +132,17 @@
 </div>
 
 <style>
+  @media (min-width: 1024px) {
+    section {
+      grid-column: span 7;
+    }
+    section:last-child {
+      grid-column: span 5;
+    }
+    .grid .day {
+      min-height: 72px;
+    }
+  }
   .head {
     display: flex;
     align-items: center;
@@ -169,8 +180,7 @@
     padding: 4px 0;
     border-color: transparent;
     border-radius: 12px;
-    background: rgb(255 255 255 / 0.12);
-    font-variant-numeric: tabular-nums;
+    background: var(--raised);
   }
   .day:disabled {
     background: none;
@@ -184,7 +194,7 @@
     font-weight: 700;
   }
   .day[aria-pressed='true'] {
-    background: rgb(255 255 255 / 0.34);
+    background: var(--pressed);
   }
   .legend {
     display: flex;

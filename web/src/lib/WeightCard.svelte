@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { changeText, decimal, trendText } from './format'
+  import { bodyKg, changeText, trendText } from './format'
   import { loadPages } from './pages'
   import { navigate } from './router.svelte'
+  import { wide } from './wide'
   import WeightChart from './WeightChart.svelte'
   import type { Trend, Week } from './weightchart'
 
@@ -19,15 +20,15 @@
   )
 </script>
 
-<section class="glass card" aria-labelledby="gewicht">
+<section class={['tile card', { 'tile-body': latest }]} aria-labelledby="gewicht">
   <a class="title" href="/koerper" onclick={navigate}><h2 id="gewicht">Körpergewicht</h2></a>
   {#if weeks && latest}
     <div>
-      <p class="big">{decimal(latest.meanG / 1000, 1)} <span>kg im Wochenschnitt</span></p>
+      <p class="big">{bodyKg(latest.meanG)} <span>kg im Wochenschnitt</span></p>
       {#if latest.changeG !== null}<p class="soft">{changeText(latest.changeG)} zur Woche davor</p>{/if}
       {#if trend}<p class="soft">{trendText(trend.perWeekG)}</p>{/if}
     </div>
-    <WeightChart {weeks} {trend} height={120} plain />
+    <WeightChart {weeks} {trend} height={wide.current ? 320 : 130} plain />
   {:else if weeks}
     <p class="soft">Noch nichts eingetragen</p>
   {:else}
@@ -36,17 +37,6 @@
 </section>
 
 <style>
-  .big {
-    font-size: 34px;
-    font-weight: 300;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-  }
-  .big span {
-    font-size: 15px;
-    letter-spacing: 0;
-  }
   .soft {
     color: var(--text-soft);
   }

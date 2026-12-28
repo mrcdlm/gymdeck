@@ -30,7 +30,7 @@
 {#if gym.draft}
   {#key gym.draft.id}<ProgramEditor draft={gym.draft} />{/key}
 {:else if gym.overview}
-  <section class="glass card" aria-labelledby="programme">
+  <section class="tile card" aria-labelledby="programme">
     <h2 id="programme">Programme</h2>
     <p class="error" role="alert">{error}</p>
     <ul class="rows">
@@ -52,7 +52,7 @@
   </section>
   <Exercises />
 {:else}
-  <section class="glass card">
+  <section class="tile card">
     <p>{gym.sync === 'offline' ? 'Pläne lassen sich nur mit Verbindung bearbeiten.' : 'Wird geladen …'}</p>
   </section>
 {/if}

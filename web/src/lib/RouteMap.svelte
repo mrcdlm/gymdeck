@@ -64,7 +64,7 @@
   }
 </script>
 
-<figure class="glass">
+<figure class="tile">
   {#if phase === 'outline'}
     <svg viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="Umriss: {label}">
       {#each outline(
@@ -108,7 +108,7 @@
     position: relative;
     /* Darunter bleibt immer etwas Platz, damit man am iPhone neben der Karte scrollen kann. */
     height: clamp(300px, 58dvh, 620px);
-    background: #1c2742;
+    background: var(--bg);
   }
   .map {
     position: absolute;
@@ -149,13 +149,13 @@
     width: 48px;
     height: 48px;
     padding: 0;
-    background: rgb(14 18 36 / 0.82);
+    background: var(--tile);
     font-size: 18px;
   }
   .controls button[aria-pressed='true'] {
     border-color: transparent;
-    background: var(--accent);
-    color: #0e1224;
+    background: var(--text);
+    color: var(--bg);
     font-weight: 500;
   }
   .controls svg {

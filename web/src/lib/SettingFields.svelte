@@ -60,7 +60,7 @@
   li button {
     padding: 0;
     font-size: 22px;
-    font-weight: 300;
+    font-weight: 500;
   }
   .add {
     flex-flow: row wrap;

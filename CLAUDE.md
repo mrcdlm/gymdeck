@@ -9,10 +9,10 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/post-quanten.md](docs/post-quanten.md): was heute wirklich post-quanten-geschützt ist
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
 - [docs/karte.md](docs/karte.md): Strecken und 3D-Karte, Kartendaten, Entscheidungen dazu
-- [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
+- [docs/design/](docs/design/): erste Design-Vorlage, veraltet, es gilt „Design“ unten
 
 ## Stand (28.12.2026)
-**v0.11.0** (Crosstrainer, Ergometer, Rudern, Treppe/Stepper, Gehen und Wandern als eigene Ausdauer-Arten; mit Migration) ist die neueste Version.
+**v0.11.0** (Crosstrainer, Ergometer, Rudern, Treppe/Stepper, Gehen und Wandern als eigene Ausdauer-Arten; neuer Look „Farbkacheln“; mit Migration) ist die neueste Version.
 Auf docker02 läuft v0.10.1 samt Kartendaten, das Update auf v0.11.0 steht aus. Von 0.10.0 gibt es kein Image, dort lief ein Browser-Test ins Zeitlimit.
 
 | Phase | Stand | Offen |
@@ -200,7 +200,7 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
 - **Sitzungen** serverseitig, Token nur gehasht in der DB, 90 Tage gleitend, im UI einzeln beendbar.
   Cookie `__Host-gymdeck`: HttpOnly, Secure, SameSite=Lax.
 - **CSRF:** `http.CrossOriginProtection` für alle schreibenden Anfragen mit Cookie.
-- **CSP** nur `'self'`, kein Inline-Skript, keine fremden Domains. Schrift Inter liegt im Image. Dazu HSTS, `nosniff`, `frame-ancestors 'none'`.
+- **CSP** nur `'self'`, kein Inline-Skript, keine fremden Domains. Die Schrift liegt im Image. Dazu HSTS, `nosniff`, `frame-ancestors 'none'`.
 - **OIDC optional**, aktiv sobald `OIDC_ISSUER`, `OIDC_CLIENT_ID` und `OIDC_CLIENT_SECRET` gesetzt sind:
   - Authorization Code mit PKCE S256, `state`, `nonce`, Prüfung von `iss` und ID-Token
   - Verknüpfen nur aus einer angemeldeten Sitzung, **nie automatisch über die E-Mail**. Unbekannte OIDC-Benutzer werden abgewiesen
@@ -220,40 +220,62 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
   Gruppe zum OIDC-Server protokollieren. Nichts „post-quanten-sicher“ nennen, was docs/post-quanten.md nicht belegt.
 
 ## Design
-Look aus `docs/design/`: Glas-Karten über Sonnenuntergang, große leichte Zahlen, Dock unten. Immer dunkel.
-Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (sie laden z. B. Google Fonts).
+Look „Farbkacheln“, immer dunkel, am iPhone und am Desktop: Pflaumen-Hintergrund, ruhige dunkle Kacheln und je Seite wenige kräftig gefüllte
+mit dunkler Schrift. **Flieder = Gym und Kraft, Grün = Ausdauer, Apricot = Körper.** Die Vorlagen in `docs/design/` sind veraltet.
 
-- Farben: Karten `rgba(14,18,36,.7)` mit Blur (dunkler als in der Vorlage, sonst stört der helle Streifen beim Lesen), Akzent `#a9c8ff`, Gym `#b5a4ff`, Ausdauer `#7ee0b0`, Hinweis `#ffd28a`,
-  zweite Linie `#d7b4ff`. Als CSS-Variablen anlegen.
+- **Farben** stehen nur als Variablen in `:root` (`app.css`), Texte und Diagramme lesen nur diese:
+
+  | Variable | Wert | Zweck |
+  |---|---|---|
+  | `--bg` | `#1b1722` | Seite, Felder, Nebenknöpfe |
+  | `--tile` | `#2a2434` | ruhige Kachel, Dock |
+  | `--raised` | `#372f44` | Hover, aktiver Menüpunkt, Kalendertag mit Eintrag, Spur von Balken |
+  | `--pressed`, `--line` | `#453b55` | gedrückt und ausgewählt; Trennlinien und Raster |
+  | `--line-strong` | `#8f849e` | Rand von Feldern und Nebenknöpfen |
+  | `--text`, `--text-soft` | `#f6f2fa`, `#b9afc6` | Text, Nebentext |
+  | `--gym`, `--cardio`, `--body` | `#bda9ff`, `#8fe0b4`, `#ffc27a` | Flieder, Grün, Apricot |
+  | `--hint`, `--danger` | `#f3e27a`, `#ffa3ad` | Hinweis und Bestwert, Fehler |
+
+- **Kacheln:** `.tile` ist ruhig. `.tile-gym`, `.tile-cardio` und `.tile-body` sind gefüllt und setzen `--text`, `--text-soft`, `--line`, `--chart` und weitere für ihren Inhalt neu.
+  Höchstens drei gefüllte je Seite, nur für Hauptwerte und kurze Kennzahlen. Formulare, lange Listen, Kalender und Muskel-Figur stehen immer auf `.tile`.
+- **Knöpfe:** Hauptknopf hell mit dunkler Schrift, auf gefüllten Kacheln dunkel mit Schrift in der Kachelfarbe. Nebenknöpfe und Felder: Rand `--line-strong`, Fläche `--bg`.
+- Keine Verläufe, kein Blur, keine Schatten, keine Ränder um Kacheln. Radien: Kacheln 18 px, Knöpfe, Felder und Menüpunkte 12 px. Abstand 12 px (`--gap`).
+- **Schrift** Bricolage Grotesque aus dem Image. Hauptwert `.big` 44 px, ab 1024 px 56 px, Gewicht 500. Kennzahl 24 px, Kacheltitel 16 px (`.card h2` überschreibt h2 in den Komponenten).
+  Kleinste Schrift 13 px, in Diagrammen und im Dock 12 px. Ziffern sind überall `tabular-nums`, gesetzt am `body`. Dort nicht die Kurzform `font` verwenden, der Minifier setzt die Ziffern sonst zurück.
+- Deutsche Schreibweise: `10.733`, `108,2 kg`, `23.12.` Körpergewicht immer mit einer Nachkommastelle (`bodyKg`): `80,0 kg`. In der Trainingsliste steht das Jahr nur, wenn es nicht das aktuelle ist.
+- **Diagramme:** Linien 2,5 px mit runden Enden, 3 bis 4 dünne Rasterlinien, letzter Wert direkt beschriftet, mit Textalternative.
+  Gewicht: Wochenschnitt kräftig, Tageswerte klein und blass, Trend dünn gestrichelt dahinter. Volumen: aktuelle Woche `--gym`, frühere `#7d6fa8`.
 - **Heatmap:** ein Farbton, heller = mehr trainiert: untrainiert `#665b7a`, 1–7 Sätze `#7a63c4`, 8–15 `#a890f2`, ab 16 `#e0d6ff`. Kopf, Hände, Knie und Füße `#40374f`.
-  Kein Gelb, Orange oder Rot in der Figur. Sie steht auf der ruhigen Kachel `--tile` ohne Durchblick.
+  Kein Gelb, Orange oder Rot in der Figur.
 - **Markierungen** (`Badge.svelte`), immer mit Zeichen und Text, nie nur Farbe:
 
   | Art | Farbe | Bedeutung |
   |---|---|---|
-  | `best` | Gelb `#f3e27a`, Stern | Bestwert |
+  | `best` | gelbe Fläche, Stern | Bestwert |
   | `good` | Grün `--cardio`, Pfeil nach oben | Fortschritt, z. B. „Mehr Gewicht“ |
-  | `note` | Orange `--hint`, Ausrufezeichen oder Pfeil nach unten | Hinweis: „Neu aufbauen“, offline, noch nicht übertragen, nicht abgeschlossen |
+  | `note` | Gelb `--hint`, Ausrufezeichen oder Pfeil nach unten | Hinweis: „Neu aufbauen“, offline, noch nicht übertragen, nicht abgeschlossen |
   | `bad` | Rot `--danger`, Kreuz | nur echte Fehler und „Wirklich löschen“ |
 
-  `neutral` ist ohne Wertung („Neu“). Höchstens eine je Zeile, Vorrang: bad, note, best, good. Auf buntem Grund, auch direkt über dem Sonnenuntergang, `onColor`.
-  In schmalen Karten reicht mit `short` das Zeichen. Weniger Kraft ist kein Fehler und nie rot. **Körpergewicht nie grün oder rot**, denn die App kennt das Ziel nicht.
-- Inter 300–600, große Zahlen in 300, Ziffern `tabular-nums`. Deutsche Schreibweise: `10.733`, `108,2 kg`, `23.12.`
-- **Mobil zuerst (390 px).** Bedienflächen ab 44 px, Wichtiges in Daumenreichweite unten, Safe Areas beachten.
+  `neutral` ist ohne Wertung („Neu“). Höchstens eine je Zeile, Vorrang: bad, note, best, good. Auf gefüllten Kacheln `onColor`.
+  In schmalen Karten reicht mit `short` das Zeichen. Mindestens 8 px Abstand zum Namen. „Bestwert“ steht in der Kraft-Tabelle unter Fortschritt und in der Auswertung
+  nach dem Training, nicht in der Übersicht. Weniger Kraft ist kein Fehler und nie rot. **Körpergewicht nie grün oder rot**, denn die App kennt das Ziel nicht.
+- **Mobil zuerst (393 px).** Bedienflächen ab 44 px, Wichtiges in Daumenreichweite unten, Safe Areas beachten.
 - Eingabefelder mit mindestens 16 px Schrift (sonst zoomt iOS) und `inputmode="decimal"`. Komma und Punkt annehmen.
 - Ein Satz ist im Normalfall **ein Tipp**: Ziel ist vorausgefüllt, „erledigt“ speichert und startet die Pause.
   Dazu große −/+ Tasten in Gewichtsstufen.
-- Kontrast mindestens 4,5:1 auch über dem hellen Teil des Verlaufs. Farbe nie als einziges Merkmal, Diagramme mit Textalternative.
-- `prefers-reduced-motion` und `prefers-reduced-transparency` beachten.
+- Kontrast: Text mindestens 4,5:1, Feldränder und Diagrammlinien 3:1. Farbe nie als einziges Merkmal.
+- Hover nur bei `(hover: hover)`, 150 ms. `prefers-reduced-motion` beachten.
 
 ### Aufbau der Oberfläche
 - Dock mit **fünf beschrifteten Punkten**: Übersicht, Training, Ausdauer, Körper, Fortschritt. Mehr passen nicht aufs iPhone.
   Einstellungen über das Zahnrad oben rechts. Unterseiten haben oben links einen Pfeil zurück (`parent` in `views.ts`).
 - **Keine leeren Seiten** und kein „erscheint bald“. Eine Ansicht kommt erst ins Dock, wenn sie etwas zeigt.
-- Die Übersicht zeigt, wie es läuft und was ansteht. Alle Ziele stehen nur unter Training.
+- Die Übersicht zeigt, wie es läuft und was ansteht. Alle Ziele samt Wiederholungen und Markierungen stehen unter Training. Am Desktop zeigt die Übersicht
+  zusätzlich bis zu sechs Übungen mit Zielgewicht, am iPhone keine. Kraft: am iPhone drei Übungen, am Desktop bis zu fünf.
 - „Fortschritt“ hat oben zwei Reiter: Auswertung (`/fortschritt`) und Kalender (`/kalender`). Der Verlauf einer Übung liegt unter `/kraft/<ID>`.
 - Listen: Die ganze Zeile ist antippbar (`.tap`), keine Knöpfe wie „Öffnen“ je Zeile. Löschen geht erst nach dem Öffnen.
-- Am Desktop stehen Karten nebeneinander (`.columns`), Unterseiten bleiben schmal.
+- **Ab 1024 px** wird das Dock zur Menüzeile oben, mit denselben Links und dem Zahnrad rechts. Inhalt bis 1440 px im Raster mit 12 Spalten (`.columns.twelve`), meist 7 und 5.
+  Was sich dafür im Markup ändert, fragt `wide` ab. Unterseiten und das laufende Training bleiben schmal.
 - Die Ansicht zum Eintragen der Sätze (`Workout.svelte`, `Sets.svelte`) hat sich bewährt und bleibt, wie sie ist.
 - Klassen in `app.css` gelten überall. Vor einem neuen Namen prüfen, ob ihn schon eine Komponente nutzt (z. B. `.row` in `Sets.svelte`).
 - Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen (`BILDER=1 npx playwright test progress` in `/e2e`). Die Tests prüfen Breite und Größen, nicht das Aussehen.
@@ -300,12 +322,12 @@ Jede Phase endet lauffähig und mit erfüllter Abnahme.
 
 | Phase | Inhalt | Abnahme |
 |---|---|---|
-| **0 Grundgerüst** | Server, Migrationen, `/healthz`, leere PWA im Look der Vorlage, Tests, Workflows, Dockerfile, `/deploy`, `patch.sh` | Ein Test-Tag erzeugt ein Image, läuft auf docker02 als `healthy`, ein Patch kommt nachts selbst an, ein kaputter Patch wird zurückgerollt |
+| **0 Grundgerüst** | Server, Migrationen, `/healthz`, leere PWA, Tests, Workflows, Dockerfile, `/deploy`, `patch.sh` | Ein Test-Tag erzeugt ein Image, läuft auf docker02 als `healthy`, ein Patch kommt nachts selbst an, ein kaputter Patch wird zurückgerollt |
 | **1 Login → 0.1.0** | Einrichtungscode, Passwort, TOTP, Benutzer, Sitzungen, danach OIDC | Beide Wege am echten iPhone in der installierten App getestet. **Sicherheits-Review, erst danach öffentlich** |
 | **2 Training → 0.2.0** | Übungen, Programme, Eintragen, Ziele, Timer, offline | Ganzes Training im Flugmodus eingetragen und danach vollständig übertragen |
 | **3 Import/Export** | JSON und CSV mit Vorschau, Übernahme der Daten seit 08.12.2026 | Zweimal importieren ergibt keine Dubletten; Export und Import in eine leere DB ergibt denselben Stand |
 | **4 Gesundheitsdaten** | Ausdauer-Log, Körpergewicht, Apple Health | Ein Workout der Uhr erscheint ohne Zutun, nichts doppelt |
-| **5 Auswertung** | 1RM, Volumen, Heatmap, Kalender, Übersicht | Testfälle oben erfüllt, Übersicht entspricht der Vorlage |
+| **5 Auswertung** | 1RM, Volumen, Heatmap, Kalender, Übersicht | Testfälle oben erfüllt, Übersicht zeigt Training, Woche, Gewicht, Kraft und Muskeln |
 | **6 Garmin direkt** | Abruf über die Garmin Personal API | Erst wenn eine Garmin-Uhr da ist |
 
 Spätere Phasen sollen das Datenmodell nur ergänzen, nicht umbauen.

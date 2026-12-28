@@ -13,18 +13,18 @@
 <p class="error" role="alert">{live.error}</p>
 {#if live.data?.workouts.length}
   {const volume = $derived(live.data.workouts.some((w) => w.volumeG))}
-  <div class={['columns', { two: volume }]}>
+  <div class={['columns twelve', { two: volume }]}>
     <StrengthCard exercises={live.data.exercises} />
     <MusclesCard muscles={live.data.muscles} />
     {#if volume}<VolumeCard progress={live.data} />{/if}
   </div>
 {:else if live.data}
-  <section class="glass card">
+  <section class="tile card">
     <p>Nach deinem ersten Training siehst du hier, wie du stärker wirst.</p>
     <a class="button" href="/training" onclick={navigate}>Zum Training</a>
   </section>
 {:else}
-  <section class="glass card">
+  <section class="tile card">
     {#if live.error}<button onclick={live.retry}>Erneut versuchen</button>{:else}<p role="status">Moment …</p>{/if}
   </section>
 {/if}
@@ -32,11 +32,14 @@
 <style>
   /* Kraft und Volumen nebeneinander, die Muskeln darunter über die ganze Breite. */
   @media (min-width: 1024px) {
-    .columns {
-      grid-template-columns: minmax(0, 1fr);
+    .columns > :global(*) {
+      grid-column: 1 / -1;
     }
-    .two {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .two > :global([aria-labelledby='kraft']) {
+      grid-column: 1 / 8;
+    }
+    .two > :global([aria-labelledby='volumen']) {
+      grid-column: 8 / 13;
     }
   }
 </style>

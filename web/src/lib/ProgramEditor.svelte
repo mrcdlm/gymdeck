@@ -100,7 +100,7 @@
   }
 </script>
 
-<section class="glass card" aria-label="Programm">
+<section class="tile card" aria-label="Programm">
   <label>Name des Programms <input bind:value={draft.name} maxlength="80" autocomplete="off" /></label>
   <label>
     Reihenfolge
@@ -113,7 +113,7 @@
 </section>
 
 {#each draft.days as d, di (d.id)}
-  <section class="glass card" aria-label={d.name || 'Einheit'}>
+  <section class="tile card" aria-label={d.name || 'Einheit'}>
     <label>Name der Einheit <input bind:value={d.name} maxlength="80" autocomplete="off" /></label>
     {#if draft.schedule === 'weekdays'}
       <label>
@@ -171,7 +171,7 @@
   </section>
 {/each}
 
-<section class="glass card">
+<section class="tile card">
   <button onclick={addDay} disabled={draft.days.length >= 30}>Einheit hinzufügen</button>
   <p>Änderungen gelten ab dem nächsten Training. Bisherige Trainings bleiben, wie sie sind.</p>
   <p class="error" role="alert">{error}</p>
@@ -182,7 +182,7 @@
 </section>
 
 {#if saved}
-  <section class="glass card" aria-label="Programm verwalten">
+  <section class="tile card" aria-label="Programm verwalten">
     <div class="buttons">
       {#if !saved.active}<button onclick={activate} disabled={busy}>Aktivieren</button>{/if}
       <button onclick={copy} disabled={busy}>Programm kopieren</button>

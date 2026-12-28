@@ -1,6 +1,6 @@
 // Vorschau eines Imports, wie sie der Server liefert. Hier steht nur, was die Oberfläche daraus macht.
 import { cardioText, type CardioType, types } from './cardio'
-import { kg } from './format'
+import { bodyKg } from './format'
 import type { Kind } from './workout'
 
 /** route: Die Einheit ist da, nur ihre aufgezeichnete Strecke kommt dazu. */
@@ -60,7 +60,7 @@ export const doneText = (done: { workouts: number; cardio: number; weights: numb
     .join(', ') || 'nichts, alles war schon da'
 
 export function entryText(e: PreviewEntry): string {
-  if (e.kind === 'weight') return `Körpergewicht · ${kg(e.weightG)} kg`
+  if (e.kind === 'weight') return `Körpergewicht · ${bodyKg(e.weightG)} kg`
   if (e.kind === 'cardio') {
     const { durationS = null, distanceM = null } = e
     return [e.name || types[e.type], cardioText({ durationS, distanceM, avgHr: null, maxHr: null, paceS: 0, perM: 0, perHM: 0 }), e.route && 'mit Strecke'].filter(Boolean).join(' · ')
