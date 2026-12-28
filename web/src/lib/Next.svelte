@@ -1,5 +1,7 @@
 <script lang="ts">
   import { message } from './api'
+  import Badge from './Badge.svelte'
+  import { goalBadge } from './badge'
   import { dayDate, goalParts } from './format'
   import { gym, manage, start } from './gym.svelte'
   import { navigate, visit } from './router.svelte'
@@ -75,11 +77,13 @@
         <ul class="goals">
           {#each next.exercises as e (e.id)}
             {const x = $derived(gym.exercise(e.exerciseId))}
-            {const goal = $derived(goalParts(e, gym.overview?.goals[e.id], x?.kind ?? 'weight'))}
+            {const target = $derived(gym.overview?.goals[e.id])}
+            {const goal = $derived(goalParts(e, target, x?.kind ?? 'weight'))}
+            {const badge = $derived(goalBadge(target))}
             <li>
               <!-- Nach einem Schrägstrich darf die Zeile umbrechen. -->
-              <span>{#each (x?.name ?? '').split(/(?<=\/)/) as part, i (i)}{part}<wbr />{/each}</span>
-              <span>{#if goal.weight}<strong>{goal.weight}</strong><small>{goal.values}{x?.kind === 'time' ? '' : ' Wdh'}</small>{:else}<strong>{goal.values}</strong>{/if}</span>
+              <span class="name"><span>{#each (x?.name ?? '').split(/(?<=\/)/) as part, i (i)}{part}<wbr />{/each}</span>{#if badge}<Badge {...badge} />{/if}</span>
+              <span class="goal">{#if goal.weight}<strong class={{ up: target?.raised }}>{goal.weight}</strong><small>{goal.values}{x?.kind === 'time' ? '' : ' Wdh'}</small>{:else}<strong>{goal.values}</strong>{/if}</span>
             </li>
           {/each}
         </ul>
@@ -130,13 +134,21 @@
   .goals li + li {
     border-top: 1px solid rgb(255 255 255 / 0.1);
   }
-  .goals span:first-child {
+  /* Passt die Markierung nicht neben den Namen, steht sie als Ganzes darunter. */
+  .name {
+    display: flex;
     flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 3px 10px;
+    min-width: 0;
+  }
+  .name > span {
     min-width: 0;
     hyphens: auto;
     overflow-wrap: break-word;
   }
-  .goals span:last-child {
+  .goal {
     flex: none;
     max-width: 60%;
     text-align: right;
@@ -145,6 +157,9 @@
   .goals strong {
     color: var(--accent);
     font-weight: 500;
+  }
+  .goals .up {
+    color: var(--cardio);
   }
   .goals small {
     display: block;

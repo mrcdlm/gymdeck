@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Badge from './Badge.svelte'
   import { kg, parseCount, parseKg, planText, unit } from './format'
   import { gym } from './gym.svelte'
   import { type Exercise, type Goal, type Last, suggest, visibleSets, type WorkoutExercise, type WorkoutSet, workingSets } from './workout'
@@ -171,12 +172,15 @@
 
   <p class="error" role="alert">{problem}</p>
   {#if waiting}
-    <p class="note">
-      {#if gym.storage === 'saved'}
-        {waiting === 1 ? '1 Satz ist' : `${waiting} Sätze sind`} nur auf diesem Gerät.
-      {:else}
-        {gym.storage === 'saving' ? 'Wird gespeichert …' : 'Noch nicht gespeichert.'}
-      {/if}
+    <p>
+      <Badge
+        kind="note"
+        text={gym.storage === 'saved'
+          ? `${waiting === 1 ? '1 Satz ist' : `${waiting} Sätze sind`} nur auf diesem Gerät.`
+          : gym.storage === 'saving'
+            ? 'Wird gespeichert …'
+            : 'Noch nicht gespeichert.'}
+      />
     </p>
   {/if}
   {#if !warmup && workingSets(item).length === 0}
@@ -275,10 +279,6 @@
     line-height: 1;
     /* Schnelles Tippen soll nicht zoomen. */
     touch-action: manipulation;
-  }
-  .note {
-    color: var(--hint);
-    font-size: 14px;
   }
   .extra {
     align-self: flex-start;

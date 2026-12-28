@@ -1,5 +1,6 @@
 <script lang="ts">
   import { message } from './api'
+  import Badge from './Badge.svelte'
   import { dayDate } from './format'
   import { gym } from './gym.svelte'
   import { pointText, scoreText, setsText, type Summary, volumeChange, volumeText } from './progress'
@@ -36,6 +37,22 @@
 
 <section class="glass card" aria-labelledby="abschluss">
   <h2 id="abschluss">{finished ? 'Geschafft!' : 'Auswertung'}</h2>
+  {#if data?.records.length}
+    <div class="records">
+      <h3><Badge kind="best" text={data.records.length === 1 ? 'Neuer Bestwert' : `${data.records.length} neue Bestwerte`} /></h3>
+      <ul class="rows" aria-label="Neue Bestwerte">
+        {#each data.records as r (r.exerciseId)}
+          <li>
+            <a class="tap" href="/kraft/{r.exerciseId}" onclick={navigate}>
+              <span>{gym.exercise(r.exerciseId)?.name ?? 'Unbekannte Übung'}<small>{pointText(r, r.kind)}</small></span>
+              <span class="value">{scoreText(r.measure, r.score)}<small>vorher {scoreText(r.measure, r.before)}</small></span>
+            </a>
+          </li>
+        {/each}
+      </ul>
+      {#if data.records.some((r) => r.measure === 'oneRepMax')}<small>Rechts steht das geschätzte Maximum für eine Wiederholung.</small>{/if}
+    </div>
+  {/if}
   <div class="facts">
     <p><strong>{sets}</strong> {sets === 1 ? 'Satz' : 'Sätze'}</p>
     {#if data && data.volumeG > 0}<p><strong>{volumeText(data.volumeG).replace(' kg', '')}</strong> kg Volumen</p>{/if}
@@ -49,22 +66,6 @@
           {#if p.volumeG > 0 || data.volumeG > 0}<span class="value">{volumeChange(p.changeG)}</span>{/if}
         </li>
       </ul>
-    {/if}
-    {#if data.records.length}
-      <div class="records">
-        <h3>{data.records.length === 1 ? 'Neuer Bestwert' : `${data.records.length} neue Bestwerte`}</h3>
-        <ul class="rows" aria-label="Neue Bestwerte">
-          {#each data.records as r (r.exerciseId)}
-            <li>
-              <a class="tap" href="/kraft/{r.exerciseId}" onclick={navigate}>
-                <span>{gym.exercise(r.exerciseId)?.name ?? 'Unbekannte Übung'}<small>{pointText(r, r.kind)}</small></span>
-                <span class="value">{scoreText(r.measure, r.score)}<small>vorher {scoreText(r.measure, r.before)}</small></span>
-              </a>
-            </li>
-          {/each}
-        </ul>
-        {#if data.records.some((r) => r.measure === 'oneRepMax')}<small>Rechts steht das geschätzte Maximum für eine Wiederholung.</small>{/if}
-      </div>
     {/if}
   {:else if error && ready}
     <p class="error" role="alert">{error}</p>
@@ -96,10 +97,8 @@
     width: 100%;
   }
   h3 {
-    margin: 0;
-    color: var(--hint);
-    font-size: 16px;
-    font-weight: 500;
+    margin: 0 0 4px;
+    line-height: 1;
   }
   .value {
     text-align: right;

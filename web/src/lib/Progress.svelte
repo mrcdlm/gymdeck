@@ -12,10 +12,11 @@
 <ProgressTabs />
 <p class="error" role="alert">{live.error}</p>
 {#if live.data?.workouts.length}
-  <div class="columns">
+  {const volume = $derived(live.data.workouts.some((w) => w.volumeG))}
+  <div class={['columns', { two: volume }]}>
     <StrengthCard exercises={live.data.exercises} />
     <MusclesCard muscles={live.data.muscles} />
-    {#if live.data.workouts.some((w) => w.volumeG)}<VolumeCard progress={live.data} />{/if}
+    {#if volume}<VolumeCard progress={live.data} />{/if}
   </div>
 {:else if live.data}
   <section class="glass card">
@@ -27,3 +28,15 @@
     {#if live.error}<button onclick={live.retry}>Erneut versuchen</button>{:else}<p role="status">Moment …</p>{/if}
   </section>
 {/if}
+
+<style>
+  /* Kraft und Volumen nebeneinander, die Muskeln darunter über die ganze Breite. */
+  @media (min-width: 1024px) {
+    .columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .two {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

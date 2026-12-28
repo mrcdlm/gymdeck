@@ -179,7 +179,9 @@
     cursor: default;
   }
   .day.today {
-    border-color: var(--text);
+    border: 2px solid var(--text);
+    color: var(--text);
+    font-weight: 700;
   }
   .day[aria-pressed='true'] {
     background: rgb(255 255 255 / 0.34);

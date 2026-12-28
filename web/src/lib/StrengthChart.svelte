@@ -8,10 +8,11 @@
   let width = $state(320)
   let picked = $state('')
   const chart = $derived(strengthChart(points, measure, { left: 36, right: width - 8, top: 10, bottom: HEIGHT - 24 }))
+  const best = $derived(Math.max(...points.map((p) => p.score)))
   const point = $derived(chart.points.find((p) => p.workoutId === picked))
   const axis = (n: number) => (measure === 'reps' || measure === 'seconds' ? `${n}` : decimal(n / 1000, 1))
   const label = $derived(
-    `Verlauf vom ${longDate(chart.from)} bis ${longDate(chart.to)}: von ${scoreText(measure, points[0]!.score)} auf ${scoreText(measure, points.at(-1)!.score)}, ${points.length} Trainings`,
+    `Verlauf vom ${longDate(chart.from)} bis ${longDate(chart.to)}: von ${scoreText(measure, points[0]!.score)} auf ${scoreText(measure, points.at(-1)!.score)}, Bestwert ${scoreText(measure, best)}, ${points.length} Trainings`,
   )
 
   function pick(event: PointerEvent & { currentTarget: SVGSVGElement }) {
@@ -22,7 +23,8 @@
 
 <figure bind:clientWidth={width}>
   <figcaption>
-    {#if point}{longDate(point.date)}: <strong>{scoreText(measure, point.score)}</strong>{:else}Zum Ablesen antippen{/if}
+    <span>{#if point}{longDate(point.date)}: <strong>{scoreText(measure, point.score)}</strong>{:else}Zum Ablesen antippen{/if}</span>
+    <span class="key" aria-hidden="true">Bestwert</span>
   </figcaption>
   <svg {width} height={HEIGHT} role="img" aria-label={label} onpointerdown={pick} onpointermove={pick} onpointerleave={() => (picked = '')}>
     {#each chart.ticks as t (t.n)}
@@ -33,7 +35,7 @@
     {#if chart.to !== chart.from}<text x={width - 8} y={HEIGHT - 4} text-anchor="end">{shortDate(chart.to)}</text>{/if}
     {#if point}<line class="cursor" x1={point.x} x2={point.x} y1="10" y2={HEIGHT - 24} />{/if}
     <polyline points={chart.points.map((p) => `${p.x},${p.y}`).join(' ')} />
-    {#each chart.points as p (p.workoutId)}<circle cx={p.x} cy={p.y} r={p === point ? 6 : chart.points.length > 40 ? 2.5 : 4.5} />{/each}
+    {#each chart.points as p (p.workoutId)}<circle class={{ best: p.score === best }} cx={p.x} cy={p.y} r={p === point ? 7 : p.score === best ? 6 : chart.points.length > 40 ? 2.5 : 4.5} />{/each}
   </svg>
 </figure>
 
@@ -45,6 +47,9 @@
     overflow: hidden;
   }
   figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
     min-height: 24px;
     color: var(--text-soft);
     font-size: 13px;
@@ -79,5 +84,21 @@
     fill: var(--accent);
     stroke: #1a2140;
     stroke-width: 2;
+  }
+  .best {
+    fill: var(--best);
+  }
+  .key {
+    display: flex;
+    align-items: center;
+    align-self: flex-start;
+    gap: 6px;
+  }
+  .key::before {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--best);
   }
 </style>

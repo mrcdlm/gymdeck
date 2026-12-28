@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percentText, type Point, pointText, scoreText, sparkline, type Strength, strengthChart, strongest, volumeChange, volumeText } from './progress'
+import { isBest, percentText, type Point, pointText, scoreText, sparkline, type Strength, strengthChart, strongest, volumeChange, volumeText } from './progress'
 
 // Alle Werte sind erfunden.
 const point = (date: string, score: number): Point => ({ workoutId: date, date, day: 'Plan A', score, weightG: 90_000, value: 10, volumeG: 0 })
@@ -54,4 +54,13 @@ describe('strengthChart', () => {
     expect(strengthChart([point('2026-01-01', 10)], 'reps', box).points[0]!.x).toBe(50)
     expect(strengthChart([point('2026-01-01', 10), point('2026-01-01', 11)], 'reps', box).points.map((p) => p.x)).toEqual([0, 100])
   })
+})
+
+describe('Bestwert', () => {
+  it('gilt, wenn der letzte Wert der beste ist', () => {
+    expect(isBest({ last: point('2026-01-05', 120), best: point('2026-01-05', 120), workouts: 2 })).toBe(true)
+    expect(isBest({ last: point('2026-01-05', 110), best: point('2026-01-05', 120), workouts: 2 })).toBe(false)
+  })
+
+  it('gilt nicht nach dem ersten Training', () => expect(isBest({ last: point('2026-01-05', 120), best: point('2026-01-05', 120), workouts: 1 })).toBe(false))
 })

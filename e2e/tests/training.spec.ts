@@ -20,7 +20,8 @@ test('Training: Vorlage, Eintragen, Korrigieren, Abschließen, neues Ziel', asyn
   await page.getByRole('button', { name: 'Startvorlage übernehmen' }).tap()
   await page.getByRole('button', { name: 'Plan A starten' }).tap()
   await expect(title(page)).toHaveText('Beinpresse')
-  await expect(page.getByText('Neu · 3 × 8–12')).toBeVisible()
+  await expect(page.getByText('Neu', { exact: true })).toBeVisible()
+  await expect(page.getByText('Ziel heute: 3 × 8–12')).toBeVisible()
 
   // Ohne Historie gibt es kein Gewicht zum Übernehmen.
   await set(page)
@@ -160,7 +161,7 @@ test('Plan und Übungen bearbeiten', async ({ browser, page: admin }, info) => {
   await page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: 'Training' }).tap()
   const goals = page.getByRole('region', { name: 'Nächstes Training' }).getByRole('listitem')
   await expect(goals).toHaveCount(7)
-  await expect(goals.nth(5)).toHaveText(/Wadenheben\s*4 × 20–25/)
+  await expect(goals.nth(5)).toHaveText(/Wadenheben\s*Neu\s*4 × 20–25/)
   await page.context().close()
 })
 
@@ -307,7 +308,7 @@ test('Einstellungen, Stillstand und Abschluss mit Bestwerten', async ({ browser,
   await page.goto('/training')
   await page.getByRole('button', { name: 'Plan A', exact: true }).tap()
   await expect(page.getByText('Ziel heute: 70 kg · 3 × 8–12')).toBeVisible()
-  await expect(page.getByText('Gewicht gesenkt')).toBeVisible()
+  await expect(page.getByText('Neu aufbauen')).toBeVisible()
   await expect(page.getByText('Drei Trainings ohne Fortschritt')).toBeVisible()
   const settings = page.getByRole('region', { name: 'Einstellungen' })
   await expect(settings).toHaveText(/Schlitten\s*3/)
@@ -325,7 +326,7 @@ test('Einstellungen, Stillstand und Abschluss mit Bestwerten', async ({ browser,
 
   // Andere Übung: eigene Einstellungen, die selbst gewählten Namen werden vorgeschlagen.
   await page.getByRole('button', { name: 'Weiter: Brustpresse' }).tap()
-  await expect(page.getByText('Gewicht gesenkt')).toHaveCount(0)
+  await expect(page.getByText('Neu aufbauen')).toHaveCount(0)
   await settings.getByRole('button', { name: /merken/ }).tap()
   await expect(settings.getByRole('button', { name: '+ Schlitten' })).toBeVisible()
   await settings.getByRole('button', { name: 'Abbrechen' }).tap()
@@ -337,7 +338,9 @@ test('Einstellungen, Stillstand und Abschluss mit Bestwerten', async ({ browser,
   const summary = page.getByRole('region', { name: 'Geschafft!' })
   await expect(summary).toContainText('4 Sätze')
   await expect(summary).toContainText('2.220 kg Volumen')
-  await expect(summary.getByRole('listitem').first()).toHaveText(/Letztes Mal.*6 Sätze · 3\.600 kg\s*−1\.380 kg/)
+  // Bestwerte stehen ganz oben.
+  await expect(summary.getByRole('listitem').first()).toContainText('Brustpresse')
+  await expect(summary.getByRole('listitem').last()).toHaveText(/Letztes Mal.*6 Sätze · 3\.600 kg\s*−1\.380 kg/)
   await expect(summary).toContainText('Neuer Bestwert')
   await expect(summary.getByRole('list', { name: 'Neue Bestwerte' }).getByRole('listitem')).toHaveText(/Brustpresse\s*45 kg × 12\s*63 kg\s*vorher 57,3 kg/)
   await expectFits(page)

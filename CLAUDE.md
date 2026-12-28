@@ -224,7 +224,20 @@ Look aus `docs/design/`: Glas-Karten über Sonnenuntergang, große leichte Zahle
 Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (sie laden z. B. Google Fonts).
 
 - Farben: Karten `rgba(14,18,36,.7)` mit Blur (dunkler als in der Vorlage, sonst stört der helle Streifen beim Lesen), Akzent `#a9c8ff`, Gym `#b5a4ff`, Ausdauer `#7ee0b0`, Hinweis `#ffd28a`,
-  zweite Linie `#d7b4ff`. Heatmap `#F5C451`, `#F08A3C`, `#E8505B`, untrainiert `#8a91a3`. Als CSS-Variablen anlegen.
+  zweite Linie `#d7b4ff`. Als CSS-Variablen anlegen.
+- **Heatmap:** ein Farbton, heller = mehr trainiert: untrainiert `#665b7a`, 1–7 Sätze `#7a63c4`, 8–15 `#a890f2`, ab 16 `#e0d6ff`. Kopf, Hände, Knie und Füße `#40374f`.
+  Kein Gelb, Orange oder Rot in der Figur. Sie steht auf der ruhigen Kachel `--tile` ohne Durchblick.
+- **Markierungen** (`Badge.svelte`), immer mit Zeichen und Text, nie nur Farbe:
+
+  | Art | Farbe | Bedeutung |
+  |---|---|---|
+  | `best` | Gelb `#f3e27a`, Stern | Bestwert |
+  | `good` | Grün `--cardio`, Pfeil nach oben | Fortschritt, z. B. „Mehr Gewicht“ |
+  | `note` | Orange `--hint`, Ausrufezeichen oder Pfeil nach unten | Hinweis: „Neu aufbauen“, offline, noch nicht übertragen, nicht abgeschlossen |
+  | `bad` | Rot `--danger`, Kreuz | nur echte Fehler und „Wirklich löschen“ |
+
+  `neutral` ist ohne Wertung („Neu“). Höchstens eine je Zeile, Vorrang: bad, note, best, good. Auf buntem Grund, auch direkt über dem Sonnenuntergang, `onColor`.
+  In schmalen Karten reicht mit `short` das Zeichen. Weniger Kraft ist kein Fehler und nie rot. **Körpergewicht nie grün oder rot**, denn die App kennt das Ziel nicht.
 - Inter 300–600, große Zahlen in 300, Ziffern `tabular-nums`. Deutsche Schreibweise: `10.733`, `108,2 kg`, `23.12.`
 - **Mobil zuerst (390 px).** Bedienflächen ab 44 px, Wichtiges in Daumenreichweite unten, Safe Areas beachten.
 - Eingabefelder mit mindestens 16 px Schrift (sonst zoomt iOS) und `inputmode="decimal"`. Komma und Punkt annehmen.
@@ -245,7 +258,8 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
 - Klassen in `app.css` gelten überall. Vor einem neuen Namen prüfen, ob ihn schon eine Komponente nutzt (z. B. `.row` in `Sets.svelte`).
 - Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen (`BILDER=1 npx playwright test progress` in `/e2e`). Die Tests prüfen Breite und Größen, nicht das Aussehen.
 - Die Muskel-Figur (`BodyMap.svelte`, Formen in `bodypaths.ts`) stammt aus react-native-body-highlighter (MIT). Fremdes im Frontend steht mit Lizenztext
-  in `web/public/lizenzen.txt`. Antippen geht auch über die Liste darunter, denn manche Muskeln sind in der Figur schmal.
+  in `web/public/lizenzen.txt`. Antippen geht auch über die Liste, denn manche Muskeln sind in der Figur schmal.
+  Unsichtbare Pfade liegen darüber: breite Ränder zum Treffen, die sichtbaren Ränder sind Fuge, Hover und Auswahl. Ab 1024 px steht die Liste neben der Figur.
 - Die Karte zeigt nur aufgezeichnete Strecken, keine Suche, Planung oder Navigation. Ohne Kartendaten oder WebGL bleibt der Umriss (`RouteMap.svelte`).
 - Gym ist ein Quadrat, Ausdauer ein Kreis (`Marks.svelte`), damit es auch ohne Farben geht.
 

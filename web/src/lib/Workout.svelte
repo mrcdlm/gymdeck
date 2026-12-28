@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import Badge from './Badge.svelte'
+  import { goalBadge } from './badge'
   import ExerciseSelect from './ExerciseSelect.svelte'
   import { goalText, longDate, setText, shortDate, today } from './format'
   import { change, gym, sync } from './gym.svelte'
@@ -35,6 +37,7 @@
   const exercise = $derived(current && gym.exercise(current.exerciseId))
   const kind = $derived(exercise?.kind ?? 'weight')
   const goal = $derived(current && running ? gym.goal(workout.id, current.id) : undefined)
+  const badge = $derived(goalBadge(goal))
   const last = $derived(current && running ? gym.overview?.last[current.exerciseId] : undefined)
   const next = $derived(running ? nextExercise(workout, currentId) : undefined)
   const partners = $derived(current?.superset ? list.filter((e) => e !== current && e.superset === current.superset) : [])
@@ -167,16 +170,11 @@
 {#if current}
   <header>
     <p>Übung {list.indexOf(current) + 1} von {list.length}</p>
-    <h1 bind:this={heading} tabindex="-1">{nameOf(current.exerciseId)}</h1>
-    <p class="goal">
-      {#if running}
-        {goal?.new ? 'Neu · ' : 'Ziel heute: '}{goalText(current, goal, kind)}
-        {#if goal?.raised}<span class="raised">Gewicht erhöht</span>{/if}
-        {#if goal?.lowered}<span class="raised">Gewicht gesenkt</span>{/if}
-      {:else}
-        Geplant: {goalText(current, undefined, kind)}
-      {/if}
-    </p>
+    <div class="name">
+      <h1 bind:this={heading} tabindex="-1">{nameOf(current.exerciseId)}</h1>
+      {#if badge}<Badge {...badge} onColor />{/if}
+    </div>
+    <p class="goal">{running ? 'Ziel heute' : 'Geplant'}: {goalText(current, goal, kind)}</p>
     {#if goal?.lowered}<p>Drei Trainings ohne Fortschritt: Bau mit weniger Gewicht neu auf.</p>{/if}
     {#if partners.length}<p>Supersatz mit {partners.map((e) => nameOf(e.exerciseId)).join(' und ')}</p>{/if}
     {#if current.note}<p>{current.note}</p>{/if}
@@ -230,9 +228,10 @@
     <ul class="rows">
       {#each list as e, i (e.id)}
         {const k = $derived(gym.exercise(e.exerciseId)?.kind ?? 'weight')}
+        {const mark = $derived(running && !visibleSets(e).length ? goalBadge(gym.goal(workout.id, e.id)) : undefined)}
         <li>
           <button class="exercise" onclick={() => show(e.id)}>
-            <span>{nameOf(e.exerciseId)}</span>
+            <span class="name"><span>{nameOf(e.exerciseId)}</span>{#if mark}<Badge {...mark} />{/if}</span>
             <small>
               {#if visibleSets(e).length}
                 {workingSets(e).map((s) => setText(s, k)).join(', ') || 'Nur aufgewärmt'}
@@ -243,7 +242,7 @@
               {/if}
             </small>
           </button>
-          <span class={['count', { done: isDone(e) }]}>{workingSets(e).length}/{e.sets}{isDone(e) ? ' ✓' : ''}</span>
+          <span class={['count', { done: isDone(e) }]}>{workingSets(e).length}/{e.sets}{#if isDone(e)}<svg viewBox="0 0 24 24" role="img" aria-label="fertig"><path d="M5 12l5 5 9-10" /></svg>{/if}</span>
           {#if running}
             <button class="move" aria-label="{nameOf(e.exerciseId)} nach oben" disabled={i === 0} onclick={() => reorder(e.id, -1)}>↑</button>
           {/if}
@@ -329,13 +328,16 @@
     font-size: 17px;
     font-variant-numeric: tabular-nums;
   }
-  .raised {
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: rgb(14 18 36 / 0.6);
-    color: var(--hint);
-    font-size: 13px;
-    white-space: nowrap;
+  /* Passt die Markierung nicht neben den Namen, steht sie als Ganzes darunter. */
+  .name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    max-width: 100%;
+  }
+  .name > span {
+    min-width: 0;
   }
   .last {
     display: flex;
@@ -411,6 +413,13 @@
     flex: none;
     color: var(--text-soft);
     font-variant-numeric: tabular-nums;
+  }
+  .count svg {
+    width: 18px;
+    height: 18px;
+    margin-left: 6px;
+    stroke-width: 2.6;
+    vertical-align: -3px;
   }
   .rows > li > .count.done {
     color: var(--cardio);

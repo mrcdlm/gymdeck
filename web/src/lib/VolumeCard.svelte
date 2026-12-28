@@ -48,7 +48,7 @@
       <svg {width} height={HEIGHT + 22} role="img" aria-label={label} onpointerdown={pick} onpointermove={pick} onpointerleave={() => (picked = -1)}>
         {#each bars as b, i (b.key)}
           {const h = $derived(Math.max((b.volumeG / most) * HEIGHT, 2))}
-          <rect class={{ current: i === at }} x={i * step} y={HEIGHT - h} width={step - GAP} height={h} rx={Math.min(6, h / 2)} />
+          <rect class={{ current: i === at }} x={i * step} y={HEIGHT - h} width={Math.max(step - GAP, 0)} height={h} rx={Math.min(6, h / 2)} />
         {/each}
         <text x="0" y={HEIGHT + 18}>{shortDate(bars[0]!.date)}</text>
         {#if bars.length > 2}<text x={bars.length * step - GAP} y={HEIGHT + 18} text-anchor="end">{shortDate(bars.at(-1)!.date)}</text>{/if}

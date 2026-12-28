@@ -60,7 +60,7 @@ test('Fortschritt: Kraft, Muskeln, Volumen und Verlauf einer Übung', async ({ b
   await expect(strength.getByRole('listitem')).toHaveCount(6)
   await strength.getByRole('button', { name: 'Alle 13 Übungen zeigen' }).tap()
   await expect(strength.getByRole('listitem')).toHaveCount(13)
-  await expect(strength.getByRole('listitem').filter({ hasText: /^Beinpresse90/ })).toHaveText(/90 kg × 10 · .*120 kg\s*\+12 %/)
+  await expect(strength.getByRole('listitem').filter({ hasText: /^Beinpresse\s*Bestwert90/ })).toHaveText(/90 kg × 10 · .*120 kg\s*\+12 %/)
 
   const muscles = page.getByRole('region', { name: 'Muskeln' })
   const sets = muscles.getByRole('list', { name: 'Sätze je Muskelgruppe' })
@@ -68,7 +68,7 @@ test('Fortschritt: Kraft, Muskeln, Volumen und Verlauf einer Übung', async ({ b
   await expect(muscles.getByRole('img', { name: /^Vorne: .*Oberschenkel vorne 16 Sätze, Waden 0 Sätze$/ })).toBeVisible()
 
   // Muskel in der Figur oder in der Liste antippen: die Übungen dazu, auch solche ohne Sätze.
-  await muscles.locator('[data-muscle="Brust"]').tap({ position: { x: 12, y: 14 } })
+  await muscles.locator('.hit[data-muscle="Brust"]').tap({ position: { x: 12, y: 14 } })
   const chest = muscles.getByRole('region', { name: 'Übungen für Brust' })
   await expect(chest.getByRole('listitem')).toHaveText([/^Brustpresse\s*6 Sätze$/, /^Schrägbankdrücken Maschine\s*6 Sätze$/])
   await expect(sets.getByRole('button', { name: /^Brust/ })).toHaveAttribute('aria-pressed', 'true')
@@ -89,11 +89,23 @@ test('Fortschritt: Kraft, Muskeln, Volumen und Verlauf einer Übung', async ({ b
   await expectFits(page)
   await shot('Fortschritt')
 
-  await strength.getByRole('link', { name: /^Beinpresse\s*90/ }).tap()
+  // Am Desktop: Liste neben der Figur, meiste Sätze zuerst. Der Mauszeiger hebt beide Seiten hervor.
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(sets.getByRole('listitem').first()).toHaveText(/^Oberschenkel vorne\s*16$/)
+  const [figure, beside] = [await muscles.locator('.map').boundingBox(), await sets.boundingBox()]
+  expect(beside!.x).toBeGreaterThan(figure!.x + figure!.width)
+  await sets.getByRole('button', { name: /^Brust/ }).hover()
+  await expect(muscles.locator('.muscle.hovered')).toHaveCount(1)
+  await muscles.locator('.hit[data-muscle="Brust"]').hover({ position: { x: 12, y: 14 } })
+  await expect(muscles.locator('.tip')).toHaveText('Brust12 Sätze')
+  await expect(sets.locator('button.hovered')).toHaveText(/^Brust\s*12$/)
+  await page.setViewportSize({ width: 393, height: 852 })
+
+  await strength.getByRole('link', { name: /^Beinpresse\s*Bestwert\s*90/ }).tap()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Kraftverlauf')
   const course = page.getByRole('region', { name: 'Beinpresse' })
   await expect(course).toContainText('120 kg')
-  await expect(course.getByRole('img', { name: /von 106,7 kg auf 120 kg, 2 Trainings$/ })).toBeVisible()
+  await expect(course.getByRole('img', { name: /von 106,7 kg auf 120 kg, Bestwert 120 kg, 2 Trainings$/ })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Ansichten' }).getByRole('link', { name: 'Fortschritt' })).toHaveAttribute('aria-current', 'page')
   await expectFits(page)
   // Das Diagramm folgt der Breite, und die Werte stehen rechts.

@@ -26,7 +26,7 @@
       {const g = $derived(shown.workouts.some((w) => w.date === date))}
       {const c = $derived(shown.cardio.some((e) => e.date === date))}
       <li class={{ today: date === now, later: date > now }} aria-label="{longDate(date)}: {[g && 'Gym', c && 'Ausdauer'].filter(Boolean).join(' und ') || (date > now ? 'noch offen' : 'Pause')}">
-        <span aria-hidden="true">{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][i]}</span>
+        <span aria-hidden="true">{['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][i]}<b>{Number(date.slice(8))}</b></span>
         <Marks gym={g} cardio={c} />
       </li>
     {/each}
@@ -49,15 +49,32 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     padding: 8px 0;
-    border: 1px solid transparent;
+    border: 2px solid transparent;
     border-radius: 12px;
     background: rgb(255 255 255 / 0.06);
     font-size: 14px;
   }
+  li span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: var(--text-soft);
+    font-size: 13px;
+    line-height: 1.3;
+  }
+  b {
+    font-size: 16px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
   .today {
     border-color: var(--text);
+  }
+  .today b {
+    color: var(--text);
+    font-weight: 700;
   }
   .later {
     background: none;

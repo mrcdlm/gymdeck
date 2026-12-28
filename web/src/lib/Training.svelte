@@ -1,5 +1,6 @@
 <script lang="ts">
   import { message } from './api'
+  import Badge from './Badge.svelte'
   import { longDate } from './format'
   import { gym, loadOlder } from './gym.svelte'
   import Next from './Next.svelte'
@@ -40,7 +41,8 @@
             <button class="tap" aria-label="{w.dayName} vom {longDate(w.date)} öffnen" onclick={() => (gym.selected = w.id)}>
               <span>
                 {w.dayName}
-                <small>{longDate(w.date)}{isRunning(w) ? ' · nicht abgeschlossen' : ''}</small>
+                <small>{longDate(w.date)}</small>
+                {#if isRunning(w)}<div><Badge kind="note" text="Nicht abgeschlossen" /></div>{/if}
               </span>
               <span class="value">{sets(activeExercises(w).flatMap(workingSets).length)}</span>
             </button>
@@ -52,3 +54,10 @@
     </section>
   {/if}
 </div>
+
+
+<style>
+  li div {
+    margin-top: 4px;
+  }
+</style>

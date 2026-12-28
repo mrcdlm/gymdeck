@@ -18,10 +18,18 @@
   --gym: #b5a4ff;
   --cardio: #7ee0b0;
   --hint: #ffd28a;
-  --heat-0: #8a91a3;
-  --heat-1: #f5c451;
-  --heat-2: #f08a3c;
-  --heat-3: #e8505b;
+  --danger: #ffb3b8;
+  --best: #f3e27a;
+  /* Ruhige Kachel ohne Durchblick, darauf die Muskel-Figur. */
+  --tile: #282337;
+  --track: #372f44;
+  --pressed: #4a4059;
+  /* Ein Farbton, heller = mehr trainiert. */
+  --heat-0: #665b7a;
+  --heat-1: #7a63c4;
+  --heat-2: #a890f2;
+  --heat-3: #e0d6ff;
+  --figure: #40374f;
   --radius: 24px;
   --gap: 16px;
   color-scheme: dark;
@@ -177,9 +185,21 @@ button.primary {
 }
 
 button.danger {
-  border-color: transparent;
-  background: #ffb3b8;
-  color: #3a0a10;
+  gap: 8px;
+  border-color: var(--danger);
+  color: var(--danger);
+  font-weight: 500;
+}
+
+/* Kreuz vor Fehlern und vor „Wirklich löschen“: Die Bedeutung hängt nie nur an der Farbe. */
+button.danger::before,
+p.error::before {
+  content: '';
+  flex: none;
+  width: 11px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(18% 0, 50% 32%, 82% 0, 100% 18%, 68% 50%, 100% 82%, 82% 100%, 50% 68%, 18% 100%, 0 82%, 32% 50%, 0 18%);
 }
 
 button:disabled {
@@ -192,7 +212,7 @@ button:disabled {
 }
 
 .error {
-  color: #ffb3b8;
+  color: var(--danger);
 }
 
 .notice {
@@ -204,6 +224,13 @@ p.notice {
   padding: 8px 14px;
   border-radius: 14px;
   background: rgb(14 18 36 / 0.72);
+}
+
+p.error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--danger);
 }
 
 /* Karten mit Überschrift, Formularen und Listen (Einstellungen, Verwaltung). */
