@@ -23,6 +23,17 @@ import (
 // maxProblems begrenzt die Liste, damit eine völlig falsche Datei nicht Tausende Zeilen liefert.
 const maxProblems = 50
 
+// Grenzen gegen Dateien, die klein aussehen, aber beim Lesen den Speicher füllen: „{}“ hat zwei Zeichen, wird aber zu
+// einem ganzen Eintrag. 20000 Trainings sind weit über 50 Jahre.
+const (
+	maxEntries   = 20_000
+	maxExercises = 2000
+	maxPrograms  = 200
+	maxEntrySize = 1 << 20
+	maxRows      = 100_000
+	maxCells     = 1_500_000
+)
+
 // Parsed ist eine gelesene Datei. Mit Problemen wird nichts übernommen.
 type Parsed struct {
 	File
@@ -33,6 +44,12 @@ type Parsed struct {
 func (p *Parsed) problem(line int, format string, args ...any) {
 	if len(p.Problems) < maxProblems {
 		p.Problems = append(p.Problems, Problem{line, fmt.Sprintf(format, args...)})
+	}
+}
+
+func (p *Parsed) note(format string, args ...any) {
+	if len(p.Notes) < maxProblems {
+		p.Notes = append(p.Notes, fmt.Sprintf(format, args...))
 	}
 }
 
@@ -58,7 +75,17 @@ func Parse(data []byte, now time.Time) *Parsed {
 
 // json liest die Einträge einzeln. So hat jeder Fehler eine Zeile, und einer verdeckt nicht die anderen.
 func (p *Parsed) json(data []byte) {
-	line := func(offset int64) int { return 1 + bytes.Count(data[:min(int(offset), len(data))], []byte("\n")) }
+	counted, lines := 0, 1
+	// Zählt immer von der letzten Stelle weiter. Jedes Mal von vorn dauerte bei vielen Einträgen Minuten.
+	line := func(offset int64) int {
+		at := min(int(offset), len(data))
+		if at < counted {
+			counted, lines = 0, 1
+		}
+		lines += bytes.Count(data[counted:at], []byte("\n"))
+		counted = at
+		return lines
+	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	broken := func(err error) {
 		if errors.Is(err, errReported) {
@@ -92,15 +119,18 @@ func (p *Parsed) json(data []byte) {
 
 		switch key {
 		case "exercises":
-			err = list(p, dec, line, key, &p.Exercises, func(e *Exercise, line int) { e.line = line })
+			err = list(p, dec, line, key, maxExercises, &p.Exercises, func(e *Exercise, line int) { e.line = line })
 		case "programs":
-			err = list(p, dec, line, key, &p.Programs, func(e *Program, line int) { e.line = line })
+			err = list(p, dec, line, key, maxPrograms, &p.Programs, func(e *Program, line int) { e.line = line })
 		case "workouts":
-			err = list(p, dec, line, key, &p.Workouts, func(e *Workout, line int) { e.line = line })
+			err = list(p, dec, line, key, maxEntries, &p.Workouts, func(e *Workout, line int) {
+				e.line = line
+				p.size(e)
+			})
 		case "cardio":
-			err = list(p, dec, line, key, &p.Cardio, func(e *Cardio, line int) { e.line = line })
+			err = list(p, dec, line, key, maxEntries, &p.Cardio, func(e *Cardio, line int) { e.line = line })
 		case "body_weight":
-			err = list(p, dec, line, key, &p.BodyWeight, func(e *Weight, line int) { e.line = line })
+			err = list(p, dec, line, key, maxEntries, &p.BodyWeight, func(e *Weight, line int) { e.line = line })
 		default:
 			var raw json.RawMessage
 			if err = dec.Decode(&raw); err != nil {
@@ -113,6 +143,10 @@ func (p *Parsed) json(data []byte) {
 				_ = json.Unmarshal(raw, &p.Version)
 			case "exported_at":
 			default:
+				if len(seen) > maxProblems {
+					p.problem(at, "Die Datei hat zu viele unbekannte Bereiche")
+					return
+				}
 				p.skipped(key, raw)
 			}
 		}
@@ -138,17 +172,30 @@ func (p *Parsed) json(data []byte) {
 }
 
 func (p *Parsed) skipped(key string, raw json.RawMessage) {
-	var entries []json.RawMessage
-	if json.Unmarshal(raw, &entries) == nil && len(entries) == 0 {
+	if string(raw) == "null" || raw[0] == '[' && len(bytes.TrimSpace(raw[1:len(raw)-1])) == 0 {
 		return
 	}
-	p.Notes = append(p.Notes, fmt.Sprintf("Unbekannter Bereich %q wird nicht übernommen.", cut(key)))
+	p.note("Unbekannter Bereich %q wird nicht übernommen.", cut(key))
+}
+
+// size prüft ein Training gleich beim Lesen, damit sich zu große nicht erst alle im Speicher sammeln.
+func (p *Parsed) size(w *Workout) {
+	p.within(w.line, "Zahl der Übungen", len(w.Exercises), 0, 100)
+	for _, e := range w.Exercises {
+		p.within(max(w.line, e.line), "Zahl der Sätze", len(e.Sets), 0, 100)
+	}
+}
+
+func (p *Parsed) within(line int, what string, n, low, high int) {
+	if n < low || n > high {
+		p.problem(line, "%s muss zwischen %d und %d liegen", what, low, high)
+	}
 }
 
 // errReported: Das Problem steht schon in der Liste.
 var errReported = errors.New("schon gemeldet")
 
-func list[T any](p *Parsed, dec *json.Decoder, line func(int64) int, key string, out *[]T, place func(*T, int)) error {
+func list[T any](p *Parsed, dec *json.Decoder, line func(int64) int, key string, limit int, out *[]T, place func(*T, int)) error {
 	token, err := dec.Token()
 	if err != nil {
 		return err
@@ -160,12 +207,23 @@ func list[T any](p *Parsed, dec *json.Decoder, line func(int64) int, key string,
 		p.problem(line(dec.InputOffset()), "%q muss eine Liste sein", key)
 		return errReported
 	}
-	for dec.More() {
+	for n := 1; dec.More(); n++ {
 		var raw json.RawMessage
 		if err := dec.Decode(&raw); err != nil {
 			return err
 		}
 		at := line(dec.InputOffset() - int64(len(raw)))
+		if n > limit {
+			p.problem(at, "%q hat zu viele Einträge, erlaubt sind %d", key, limit)
+			return errReported
+		}
+		if len(p.Problems) >= maxProblems {
+			return errReported
+		}
+		if len(raw) > maxEntrySize {
+			p.problem(at, "Der Eintrag ist zu groß")
+			continue
+		}
 		var v T
 		strict := json.NewDecoder(bytes.NewReader(raw))
 		strict.DisallowUnknownFields()
@@ -174,7 +232,10 @@ func list[T any](p *Parsed, dec *json.Decoder, line func(int64) int, key string,
 			continue
 		}
 		place(&v, at)
-		*out = append(*out, v)
+		// Mit einem Fehler wird nichts übernommen, dann braucht auch nichts mehr im Speicher zu liegen.
+		if len(p.Problems) == 0 {
+			*out = append(*out, v)
+		}
 	}
 	_, err = dec.Token()
 	return err
@@ -219,6 +280,10 @@ func (p *Parsed) csv(data []byte) {
 	if bytes.Count(head, []byte(";")) > bytes.Count(head, []byte(",")) {
 		r.Comma = ';'
 	}
+	if bytes.Count(data, []byte(string(r.Comma))) > maxCells {
+		p.problem(0, "Die Datei hat zu viele Spalten oder Zeilen")
+		return
+	}
 	header, err := r.Read()
 	if err != nil {
 		p.problem(1, "Das ist weder JSON noch CSV")
@@ -252,9 +317,13 @@ func (p *Parsed) csv(data []byte) {
 	}
 
 	workouts, exercises := map[string]int{}, map[string]int{}
-	for {
+	for n := 0; len(p.Problems) < maxProblems; n++ {
 		record, err := r.Read()
 		if err == io.EOF {
+			return
+		}
+		if n == maxRows {
+			p.problem(0, "Die Datei hat zu viele Zeilen, erlaubt sind %d", maxRows)
 			return
 		}
 		var broken *csv.ParseError
@@ -318,7 +387,8 @@ func (p *Parsed) csv(data []byte) {
 			p.Workouts = append(p.Workouts, Workout{Date: date, ProgramDay: day, line: line})
 		}
 		w := &p.Workouts[i]
-		if note := get("note"); note != "" && !slices.Contains(strings.Split(w.Note, "\n"), note) {
+		// Ist die Notiz schon zu lang, fällt das in check auf. Weitersammeln würde immer langsamer.
+		if note := get("note"); note != "" && len(w.Note) < 10_000 && !slices.Contains(strings.Split(w.Note, "\n"), note) {
 			w.Note = strings.TrimPrefix(w.Note+"\n"+note, "\n")
 		}
 		key += "\x00" + fold(name)
@@ -420,9 +490,10 @@ func (p *Parsed) check(now time.Time) {
 			p.problem(line, "%s enthält ungültige Zeichen", what)
 		}
 	}
-	number := func(line int, what string, n, low, high int) {
-		if n < low || n > high {
-			p.problem(line, "%s muss zwischen %d und %d liegen", what, low, high)
+	number := p.within
+	created := func(line int, t *time.Time) {
+		if t != nil && !training.Storable(*t) {
+			p.problem(line, "Der Zeitpunkt der Anlage ist ungültig")
 		}
 	}
 	target := func(line int, t *Target) {
@@ -463,6 +534,7 @@ func (p *Parsed) check(now time.Time) {
 	for i := range p.Programs {
 		x := &p.Programs[i]
 		id(x.line, x.ID)
+		created(x.line, x.Created)
 		text(x.line, "Name des Programms", &x.Name, 1, 80)
 		if !training.Schedule(x.Schedule).Valid() {
 			p.problem(x.line, "Unbekannte Reihenfolge %q", cut(x.Schedule))
@@ -497,6 +569,7 @@ func (p *Parsed) check(now time.Time) {
 	for i := range p.Cardio {
 		c := &p.Cardio[i]
 		id(c.line, c.ID)
+		created(c.line, c.Created)
 		if !p.day(c.line, c.Date, tomorrow, c.ID != "") {
 			continue
 		}
@@ -538,7 +611,8 @@ func (p *Parsed) check(now time.Time) {
 	}
 	weighed := map[string]bool{}
 	for _, w := range p.BodyWeight {
-		if !p.day(w.line, w.Date, tomorrow, false) {
+		// Nur der Export nennt die Herkunft.
+		if !p.day(w.line, w.Date, tomorrow, w.Source != "") {
 			continue
 		}
 		if weighed[w.Date] {
@@ -553,6 +627,7 @@ func (p *Parsed) check(now time.Time) {
 	for i := range p.Workouts {
 		w := &p.Workouts[i]
 		id(w.line, w.ID)
+		created(w.line, w.Created)
 		if !p.day(w.line, w.Date, tomorrow, w.ID != "") {
 			continue
 		}
@@ -566,7 +641,7 @@ func (p *Parsed) check(now time.Time) {
 		}
 		source(w.line, w.Source)
 		p.times(w)
-		number(w.line, "Zahl der Übungen", len(w.Exercises), 0, 100)
+		p.size(w)
 		for j := range w.Exercises {
 			e := &w.Exercises[j]
 			line := max(w.line, e.line)
@@ -575,7 +650,6 @@ func (p *Parsed) check(now time.Time) {
 			if e.Target != nil {
 				target(line, e.Target)
 			}
-			number(line, "Zahl der Sätze", len(e.Sets), 0, 100)
 			for k, s := range e.Sets {
 				line, where := max(line, s.line), fmt.Sprintf("%s, Satz %d: ", e.Name, k+1)
 				id(line, s.ID)
@@ -611,6 +685,9 @@ func (p *Parsed) day(line int, date, tomorrow string, exported bool) bool {
 	if date > tomorrow && !exported {
 		p.problem(line, "Das Datum %s liegt in der Zukunft", date)
 	}
+	if date < training.FirstDay && !exported {
+		p.problem(line, "Das Datum %s liegt zu weit zurück", date)
+	}
 	return true
 }
 
@@ -623,7 +700,7 @@ func (p *Parsed) moment(line int, date, text string) *time.Time {
 	if err != nil {
 		t, err = time.ParseInLocation("2006-01-02 15:04", date+" "+text, training.Berlin)
 	}
-	if err != nil {
+	if err != nil || !training.Storable(t) {
 		p.problem(line, "%q ist keine Uhrzeit wie 18:30", cut(text))
 		return nil
 	}
@@ -641,10 +718,13 @@ func (p *Parsed) times(w *Workout) {
 			p.problem(w.line, "Entweder end oder duration_min, nicht beides")
 		case w.start == nil:
 			// Ohne Beginn lässt sich die Dauer nicht einordnen.
-			p.Notes = append(p.Notes, fmt.Sprintf("Training vom %s: Die Dauer entfällt, weil der Beginn fehlt.", w.Date))
+			p.note("Training vom %s: Die Dauer entfällt, weil der Beginn fehlt.", w.Date)
 		default:
 			end := w.start.Add(time.Duration(*d * float64(time.Minute))).Truncate(time.Second)
 			w.end = &end
+			if !training.Storable(end) {
+				p.problem(w.line, "Das Ende ist ungültig")
+			}
 		}
 	}
 	if w.start != nil && w.end != nil && w.end.Before(*w.start) {

@@ -59,6 +59,40 @@ func TestMigrationCreatesBackupAndKeepsData(t *testing.T) {
 	}
 }
 
+func TestCardioTypesFromNotes(t *testing.T) {
+	ctx, dir := t.Context(), t.TempDir()
+	before := fstest.MapFS{}
+	for _, name := range []string{"0001_grundlage", "0002_login", "0003_oidc", "0004_training", "0005_cardio_body_weight", "0006_api_token", "0007_exercise_settings", "0008_cardio_route"} {
+		b, err := embedded.ReadFile("migrations/" + name + ".sql")
+		if err != nil {
+			t.Fatal(err)
+		}
+		before[name+".sql"] = file(string(b))
+	}
+	s, err := open(ctx, dir, before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.db.Exec(`PRAGMA foreign_keys = OFF;
+		INSERT INTO cardio (id, user_id, type, local_date, duration_s, note, created_at) VALUES
+			('a', 'u', 'other', '2030-01-01', 60, 'Crosstrainer', ''), ('b', 'u', 'other', '2030-01-01', 60, ' gehen ', ''),
+			('c', 'u', 'other', '2030-01-01', 60, 'Gehen mit Hund', ''), ('d', 'u', 'run', '2030-01-01', 60, 'Wandern', ''), ('e', 'u', 'other', '2030-01-01', 60, '', '')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = s.Close()
+	if s, err = Open(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var got string
+	if err := s.db.QueryRow(`SELECT group_concat(id || ':' || type || ':' || note, '|') FROM (SELECT * FROM cardio ORDER BY id)`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if want := "a:elliptical:|b:walk:|c:other:Gehen mit Hund|d:run:Wandern|e:other:"; got != want {
+		t.Errorf("%s, erwartet %s", got, want)
+	}
+}
+
 func TestFailedMigrationRollsBack(t *testing.T) {
 	ctx, dir := t.Context(), t.TempDir()
 	good := fstest.MapFS{"0001_a.sql": file(`CREATE TABLE a (x TEXT);`)}

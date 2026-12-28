@@ -13,14 +13,27 @@
 ## Gemeinsames Modell
 Alle Quellen schreiben in dieselben Tabellen. Was von selbst sendet, nutzt die Schnittstelle in `/internal/ingest`.
 
-- **Ausdauer:** Art (Laufen, Laufband, Rad, Schwimmen, sonstige), Beginn, Dauer, Strecke, Ø Puls, max. Puls. Tempo wird berechnet.
+- **Ausdauer:** Art (siehe unten), Beginn, Dauer, Strecke, Ø Puls, max. Puls. Tempo wird berechnet.
 - **Strecke auf der Karte:** freiwillig, je Einheit eine. Kommt nur aus dem Export der App Health, siehe [karte.md](karte.md).
 - **Körpergewicht:** ein Wert pro Tag und Quelle. Von Hand eingetragene Werte haben Vorrang.
 - Ruhepuls, HRV, Schlaf und Ernährung sind nicht geplant.
 
+| Art | Code | Tempo |
+|---|---|---|
+| Laufen, Laufband | `run`, `treadmill` | min/km |
+| Gehen, Wandern | `walk`, `hike` | min/km |
+| Rad, Ergometer | `bike`, `indoor_bike` | km/h |
+| Crosstrainer | `elliptical` | min/km |
+| Rudern | `row` | min/500 m |
+| Treppe/Stepper | `stairs` | min/km |
+| Schwimmen | `swim` | min/100 m |
+| Sonstige, der Name steht in der Notiz | `other` | min/km |
+
+Eine neue Art braucht nur `cardio.go` und `cardio.ts`, dazu `health.ts` für Apple Health. Neue Arten kommen nur in Minor-Versionen, eine ältere Version kennt sie nicht.
+
 **Regel gegen Dubletten**
 1. Gleiche Quelle und gleiche `source_id`: dieselbe Einheit.
-2. Ähnliche Art (Laufen und Laufband gelten als ähnlich) und mindestens zur Hälfte der kürzeren überschnitten: dieselbe Einheit, egal aus welcher Quelle.
+2. Ähnliche Art (Laufen und Laufband, Rad und Ergometer, Gehen und Wandern, dazu „Sonstige“ und alles außer Laufen, Rad und Schwimmen) und mindestens zur Hälfte der kürzeren überschnitten: dieselbe Einheit, egal aus welcher Quelle.
 3. Vorhandener Eintrag ohne Uhrzeit: dieselbe, wenn Tag und Art passen und Dauer und Strecke um höchstens ein Viertel abweichen.
 
 Die Schnittstelle nimmt keine Strecken an und **ergänzt nur, was fehlt**. Vorhandene Werte, Art und Notiz bleiben, Gelöschtes kommt nicht wieder (`ingest.Merge`).
@@ -41,9 +54,9 @@ Health → Profilbild → „Alle Gesundheitsdaten exportieren“ → in Dateien
   Art und Notiz gehören nach dem ersten Import dem Benutzer, ein weiterer Import ändert sie nicht.
 - **Nicht übernommen, aber gezählt und angezeigt:** Krafttraining (steht in gymdeck), Yoga und Ähnliches, unter einer Minute, Unlesbares
   und dieselbe Einheit aus einer zweiten App (es bleibt die mit Puls).
-- Laufen in Räumen (`HKIndoorWorkout`) ist Laufband. Was keine eigene Art hat, ist „Sonstige“ mit dem Namen als Notiz.
+- Laufen in Räumen (`HKIndoorWorkout`) ist Laufband, Radfahren in Räumen Ergometer. Was keine eigene Art hat, ist „Sonstige“ mit dem Namen als Notiz.
 
-**Format:** Apple dokumentiert es nicht. Geprüft an fremden Parsern und Beispielen, noch nicht an einem echten Export.
+**Format:** Apple dokumentiert es nicht. Geprüft an fremden Parsern und Beispielen, seit 28.12.2026 auch mit einem echten Export im Einsatz.
 - Der Name hängt von der Sprache ab (`export.xml`, `Export.xml`, `导出.xml`). Genommen wird die größte XML-Datei außer `*_cda.xml`.
 - Der Kopf (DTD) ist seit iOS 16 fehlerhaft, strenge XML-Parser brechen ab. Entpackt sind 200 MB bis über 1 GB üblich.
 - Puls und Strecke stehen in `WorkoutStatistics` (`average`, `maximum`, `sum`, `unit`), in alten Exporten die Strecke in `totalDistance`.
@@ -77,7 +90,7 @@ Das Format ist für alle Quellen gleich, die von selbst senden.
 
 | Feld | Pflicht | Bedeutung |
 |---|---|---|
-| `type` | ja | `run`, `treadmill`, `bike`, `swim`, `other` oder Laufen, Laufband, Rad, Schwimmen. Anderes wird „Sonstige“ mit dem Namen als Notiz |
+| `type` | ja | Code oder deutscher Name aus der Tabelle oben. Anderes wird „Sonstige“ mit dem Namen als Notiz |
 | `start` | ja | Zeitpunkt nach ISO 8601 mit Zeitzone |
 | `end` oder `duration_min` | ja | `duration_min` geht vor |
 | `distance_km`, `avg_hr`, `max_hr` | nein | Zahl oder Text wie `"5,2 km"`. Leer oder 0 heißt unbekannt |
@@ -156,13 +169,14 @@ damals (`target`). Am einfachsten sieht man das vollständige Format an einem ei
 - Einstellungen einer Übung stehen unter `exercises` als `"settings": [{ "name": "Sitzhöhe", "value": "4" }]`. Namen sind frei, `value` darf fehlen. In CSV gibt es sie nicht.
 - Fehlt `target`, kommt die Vorgabe aus der gleichnamigen Einheit des aktiven Programms, sonst aus den Sätzen selbst.
 - Tippfehler in Feldnamen, IDs doppelt, Datum in der Zukunft usw. sind Fehler. Mit einem Fehler wird nichts übernommen.
-- `cardio`: `type` ist `run`, `treadmill`, `bike`, `swim` oder `other`. Dauer oder Strecke ist Pflicht, `start`, `avg_hr`, `max_hr` und `note` nicht.
+- `cardio`: `type` ist ein Code aus der Tabelle oben. Dauer oder Strecke ist Pflicht, `start`, `avg_hr`, `max_hr` und `note` nicht.
   `route` ist die Strecke auf der Karte: eine Liste von Linien im *Encoded Polyline Format* (5 Nachkommastellen). In CSV gibt es sie nicht.
 - `body_weight`: höchstens ein Wert je Tag. Er ersetzt den von Hand eingetragenen nur, wenn man ihn in der Vorschau auswählt.
 
 **Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training oder eine Einheit derselben Art (mit Uhrzeiten: mindestens zur Hälfte überschnitten), weicht der Stand ab oder wurde
 der Eintrag in gymdeck gelöscht, entscheidet man selbst. Vorhandene Übungen und Programme ändert ein Import nie.
-Eine Datei darf 16 MB groß sein, das reicht für mehr als 20 Jahre Training.
+Eine Datei darf 16 MB groß sein, das reicht für mehr als 20 Jahre Training. Je Datei gelten höchstens 20.000 Trainings, Ausdauereinheiten
+und Gewichte, 2.000 Übungen und 200 Programme, bei CSV 100.000 Zeilen. Ein einzelner Eintrag darf 1 MB groß sein. Daten vor 1970 gelten als Tippfehler.
 
 ### CSV
 Je Datenart eine Datei, UTF-8. Trennzeichen Komma oder Semikolon, Dezimalkomma und -punkt werden erkannt.
@@ -174,7 +188,7 @@ Je Datenart eine Datei, UTF-8. Trennzeichen Komma oder Semikolon, Dezimalkomma u
 | `body_weight.csv` | `date,kg` |
 
 Welche Art es ist, erkennt gymdeck an der Kopfzeile. In `workouts.csv` sind Zeilen mit gleichem Datum und gleicher Einheit ein Training.
-In `cardio.csv` geht `type` auch auf Deutsch (Laufen, Laufband, Rad, Schwimmen, Sonstige) und die Dauer auch als `32:30` oder `1:05:00`.
+In `cardio.csv` geht `type` auch auf Deutsch und die Dauer auch als `32:30` oder `1:05:00`.
 CSV kennt keine IDs und keine Vorgaben, zum Sichern und Wiederherstellen ist JSON da. Der Export passt für ein deutsches Excel
 (Semikolon, Dezimalkomma). Text, der mit `=`, `+`, `-` oder `@` beginnt, bekommt ein `'` davor, damit Excel ihn nicht als Formel ausführt.
 

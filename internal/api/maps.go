@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 
 	"github.com/mrcdlm/gymdeck/internal/store"
 )
@@ -70,8 +72,21 @@ func (m mapper) available(w http.ResponseWriter, _ *http.Request, _ login) {
 	writeJSON(w, http.StatusOK, map[string]bool{"base": has(baseFile), "terrain": has(terrainFile)})
 }
 
+// maxArea begrenzt einen Ausschnitt. Kacheln und Verzeichnisse sind viel kleiner.
+const maxArea = 16 << 20
+
+var area = regexp.MustCompile(`^bytes=(\d{1,15})-(\d{1,15})$`)
+
 func (m mapper) serve(w http.ResponseWriter, r *http.Request, name string) {
-	if r.Header.Get("Range") == "" {
+	// Die Dateien sind mehrere GB groß. Mehrere Bereiche auf einmal oder If-Range lieferten sie ganz.
+	limits := area.FindStringSubmatch(r.Header.Get("Range"))
+	small := false
+	if limits != nil {
+		from, _ := strconv.ParseInt(limits[1], 10, 64)
+		to, _ := strconv.ParseInt(limits[2], 10, 64)
+		small = to-from < maxArea
+	}
+	if !small || len(r.Header.Values("Range")) > 1 || r.Header.Get("If-Range") != "" {
 		writeError(w, http.StatusBadRequest, "Kartendaten gibt es nur in Ausschnitten")
 		return
 	}

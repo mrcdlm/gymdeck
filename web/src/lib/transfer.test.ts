@@ -37,7 +37,7 @@ test('Texte je Art', () => {
   const run: PreviewEntry = { ...base, kind: 'cardio', type: 'run', durationS: 1830, distanceM: 5200 }
   const weight: PreviewEntry = { ...base, kind: 'weight', weightG: 80400 }
   expect([row('a', 'new'), run, weight].map((e) => entryText(e).replaceAll('\u00a0', ' '))).toEqual(['Plan A · 1 Übung, 3 Sätze', 'Laufen · 5,2 km · 30:30 min', 'Körpergewicht · 80,4 kg'])
-  expect(entryText({ ...run, type: 'other', name: 'Gehen', durationS: 60, distanceM: undefined })).toMatch(/^Gehen · /)
+  expect(entryText({ ...run, type: 'other', name: 'Tennis', durationS: 60, distanceM: undefined })).toMatch(/^Tennis · /)
   expect(entryText({ ...base, kind: 'workout' })).toBe(' · 0 Übungen, 0 Sätze')
   expect([[], [run], [run, run], [run, weight]].map(countEntries)).toEqual(['0 Einträge', '1 Ausdauereinheit', '2 Ausdauereinheiten', '2 Einträge'])
   expect(doneText({ workouts: 2, cardio: 0, weights: 1, exercises: 0, programs: 1 })).toBe('2 Trainings, 1 Gewicht, 1 Programm')

@@ -12,9 +12,8 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (28.12.2026)
-**v0.10.1** (Strecken aus Apple Health auf einer 3D-Karte; mit Migration) ist die neueste Version. Von 0.10.0 gibt es kein Image, dort lief ein Browser-Test ins Zeitlimit.
-Auf docker02 lief zuletzt v0.5.0, das Update auf v0.10.1 steht aus (geht direkt, Migrationen laufen beim Start). Für die Karte braucht
-die `docker-compose.yml` dort eine neue Zeile und `karte.sh` muss einmal laufen, siehe docs/betrieb.md.
+**v0.11.0** (Crosstrainer, Ergometer, Rudern, Treppe/Stepper, Gehen und Wandern als eigene Ausdauer-Arten; mit Migration) ist die neueste Version.
+Auf docker02 läuft v0.10.1 samt Kartendaten, das Update auf v0.11.0 steht aus. Von 0.10.0 gibt es kein Image, dort lief ein Browser-Test ins Zeitlimit.
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -22,14 +21,14 @@ die `docker-compose.yml` dort eine neue Zeile und `karte.sh` muss einmal laufen,
 | 1 Login | gebaut, Sicherheits-Review gemacht | Pocket ID einrichten und den Login damit am iPhone testen |
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
-| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0); Strecken und 3D-Karte (`/karte`, 0.10.0) | alles am echten iPhone testen, Strecken mit einem echten Export |
+| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0); Strecken und 3D-Karte (`/karte`, 0.10.0) | Kurzbefehl am echten iPhone testen |
 | 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | – |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
 1. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
-   Dazu ein kurzes Sicherheits-Review für alles seit Phase 2, vor allem die Schnittstelle für Apple Health und die Karte. Bis dahin ist gymdeck nur im Heimnetz erreichbar.
-2. **Am echten iPhone testen:** 0.8.0 bis 0.10.0, dazu Apple Health (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
+   Das Sicherheits-Review für alles seit Phase 2 ist gemacht (28.12.2026, Korrekturen in 0.11.0). Bis zur Freigabe ist gymdeck nur im Heimnetz erreichbar.
+2. **Am echten iPhone testen:** 0.8.0 bis 0.11.0, dazu Apple Health (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
 
 **Ideen, nicht beschlossen:** Meilensteine, weibliche Muskel-Figur.
 
@@ -165,6 +164,7 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 - `workout`: `local_date` Pflicht, `started_at`/`ended_at` **optional**, weil alte Einheiten oft keine Uhrzeit haben.
   Sortiert wird nach Datum, dann Uhrzeit, dann Anlage.
 - Ganzzahlen: Gewichte in Gramm, Strecken in Metern, Dauer in Sekunden. Zeitpunkte in UTC, `local_date` in Europe/Berlin.
+  Zeitpunkte von außen vor dem Speichern mit `training.Storable` prüfen: Ein Jahr außerhalb von 1–9999 ließe sich nicht mehr lesen und legt alle Listen lahm.
 - IDs sind UUIDs und entstehen auf dem Gerät. Schreiben ist wiederholbar: zweimal senden ergibt einen Eintrag.
 - Jeder Eintrag kennt seine Herkunft: `source` (`manual`, `import`, `apple_health`, `garmin`) und `source_id`.
 - Ausdauer, Körpergewicht und Gesundheitswerte haben **quellenneutrale** Tabellen (siehe docs/datenquellen.md).
@@ -214,7 +214,8 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
   Sie gelten nur unter `/api/ingest/`, eine Sitzung gilt dort nicht.
 - **Client-IP** aus `X-Forwarded-For` nur, wenn die Anfrage aus `TRUSTED_PROXIES` kommt.
 - TOTP-Geheimnisse und Garmin-Schlüssel liegen AES-256-GCM-verschlüsselt in der DB (`GYMDECK_SECRET_KEY`).
-- Größenlimit für jeden Request: 1 MB, nur der Import darf 16 MB. Passwörter, Tokens und Gesundheitswerte nie ins Log.
+- Größenlimit für jeden Request: 1 MB, nur der Import darf 16 MB. Er begrenzt zusätzlich die Zahl der Einträge
+  **schon beim Lesen**, denn der Container hat nur 256 MB RAM. Neue Listen im Format brauchen auch eine Grenze. Passwörter, Tokens und Gesundheitswerte nie ins Log.
 - **TLS:** `CurvePreferences` nie setzen, das würde den hybriden Post-Quanten-Schlüsselaustausch abschalten. Die ausgehandelte
   Gruppe zum OIDC-Server protokollieren. Nichts „post-quanten-sicher“ nennen, was docs/post-quanten.md nicht belegt.
 

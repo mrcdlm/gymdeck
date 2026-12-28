@@ -2,7 +2,19 @@
 import { ApiError } from './api'
 import { clock, decimal, parseCount, parseKg } from './format'
 
-export const types = { run: 'Laufen', treadmill: 'Laufband', bike: 'Rad', swim: 'Schwimmen', other: 'Sonstige' }
+export const types = {
+  run: 'Laufen',
+  treadmill: 'Laufband',
+  walk: 'Gehen',
+  hike: 'Wandern',
+  bike: 'Rad',
+  indoor_bike: 'Ergometer',
+  elliptical: 'Crosstrainer',
+  row: 'Rudern',
+  stairs: 'Treppe/Stepper',
+  swim: 'Schwimmen',
+  other: 'Sonstige',
+}
 export type CardioType = keyof typeof types
 
 export interface Cardio {
@@ -33,7 +45,7 @@ export const distanceText = (m: number) => (m < 1000 ? `${m} m` : `${decimal(m /
 
 function speedText(c: Pick<Cardio, 'paceS' | 'perM' | 'perHM'>): string {
   if (c.perHM) return `${decimal(c.perHM / 1000, 1)} km/h`
-  return c.paceS ? `${clock(c.paceS)} min/${c.perM === 100 ? '100 m' : 'km'}` : ''
+  return c.paceS ? `${clock(c.paceS)} min/${c.perM === 1000 ? 'km' : `${c.perM} m`}` : ''
 }
 
 /** „5 km · 30:00 min · 6:00 min/km · Ø 140 · max. 170“, ohne das, was fehlt. */

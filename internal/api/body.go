@@ -185,5 +185,6 @@ func (c *check) optional(what string, n *int, low, high int) {
 func (c *check) day(date string, now time.Time) {
 	_, err := time.Parse(time.DateOnly, date)
 	c.that(err == nil, "Ungültiges Datum")
+	c.that(date >= training.FirstDay, "Das Datum liegt zu weit zurück")
 	c.that(date <= now.In(training.Berlin).AddDate(0, 0, 1).Format(time.DateOnly), "Das Datum liegt in der Zukunft")
 }

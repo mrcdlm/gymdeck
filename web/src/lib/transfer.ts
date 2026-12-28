@@ -19,7 +19,7 @@ interface Base {
 export type PreviewEntry = Base &
   (
     | { kind: 'workout'; name?: string; exercises?: number; sets?: number }
-    | { kind: 'cardio'; /** nur bei Sonstigem, z. B. „Gehen“ */ name?: string; type: CardioType; durationS?: number; distanceM?: number; route?: boolean }
+    | { kind: 'cardio'; /** nur bei Sonstigem, z. B. „Tennis“ */ name?: string; type: CardioType; durationS?: number; distanceM?: number; route?: boolean }
     | { kind: 'weight'; weightG: number }
   )
 

@@ -151,7 +151,8 @@
   }
 
   function setDate(field: HTMLInputElement) {
-    if (field.value && field.value <= today()) editWorkout({ date: field.value })
+    // Beim Tippen am Rechner entsteht leicht ein Jahr wie 0026.
+    if (field.value >= '1970-01-01' && field.value <= today()) editWorkout({ date: field.value })
     else field.value = workout.date
   }
 </script>

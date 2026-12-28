@@ -236,6 +236,10 @@ func TestTrainingInputIsChecked(t *testing.T) {
 	workout(func(w *store.Workout) { w.Date = "05.01.2026" })
 	workout(func(w *store.Workout) { w.Date = "2026-02-30" })
 	workout(func(w *store.Workout) { w.StartedAt, w.EndedAt = &start, &end })
+	// Ein Jahr mit fünf Stellen ließe sich nicht mehr lesen.
+	far := time.Date(9999, 12, 31, 23, 59, 0, 0, time.FixedZone("", -12*60*60))
+	workout(func(w *store.Workout) { w.StartedAt = &far })
+	workout(func(w *store.Workout) { w.EndedAt = &far })
 	workout(func(w *store.Workout) { w.Note = strings.Repeat("ü", 2001) })
 	workout(func(w *store.Workout) { w.Exercises[0].Min = 13 })
 	workout(func(w *store.Workout) { w.Exercises[0].Done[0].WeightG = -1 })

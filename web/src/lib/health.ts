@@ -29,7 +29,20 @@ export interface Health {
 
 type Skip = 'strength' | 'calm' | 'short' | 'twice' | 'broken'
 
-const cardioTypes: Record<string, CardioType> = { Running: 'run', Cycling: 'bike', HandCycling: 'bike', Swimming: 'swim' }
+const cardioTypes: Record<string, CardioType> = {
+  Running: 'run',
+  Walking: 'walk',
+  Hiking: 'hike',
+  Cycling: 'bike',
+  HandCycling: 'bike',
+  Elliptical: 'elliptical',
+  Rowing: 'row',
+  StairClimbing: 'stairs',
+  Stairs: 'stairs',
+  Swimming: 'swim',
+}
+/** In Räumen heißt die Art anders. */
+const indoorTypes: Partial<Record<CardioType, CardioType>> = { run: 'treadmill', bike: 'indoor_bike' }
 
 /** Krafttraining trägt man in gymdeck ein, Ruhiges ist keine Ausdauer. */
 const noCardio: Record<string, Skip> = {
@@ -56,31 +69,25 @@ const names: Record<string, string> = {
   CrossCountrySkiing: 'Langlauf',
   CrossTraining: 'Crosstraining',
   DownhillSkiing: 'Ski alpin',
-  Elliptical: 'Crosstrainer',
   Golf: 'Golf',
   Handball: 'Handball',
   HighIntensityIntervalTraining: 'HIIT',
-  Hiking: 'Wandern',
   JumpRope: 'Seilspringen',
   Kickboxing: 'Kickboxen',
   MartialArts: 'Kampfsport',
   MixedCardio: 'Gemischtes Cardio',
   Other: 'Anderes Training',
   PaddleSports: 'Paddeln',
-  Rowing: 'Rudern',
   SkatingSports: 'Skaten',
   Snowboarding: 'Snowboarden',
   Soccer: 'Fußball',
   SocialDance: 'Tanzen',
-  StairClimbing: 'Treppensteigen',
-  Stairs: 'Treppensteigen',
   StepTraining: 'Step-Training',
   Surfing: 'Surfen',
   SwimBikeRun: 'Triathlon',
   TableTennis: 'Tischtennis',
   Tennis: 'Tennis',
   Volleyball: 'Volleyball',
-  Walking: 'Gehen',
   WaterFitness: 'Wassergymnastik',
 }
 
@@ -143,7 +150,8 @@ class Collector {
       if (p['type'] === 'HKQuantityTypeIdentifierHeartRate') hr = p
       if (p['type']?.startsWith('HKQuantityTypeIdentifierDistance')) distance = measure(p['sum'], p['unit'], meters)
     }
-    const type = cardioTypes[activity] ?? 'other'
+    const outdoor = cardioTypes[activity] ?? 'other'
+    const type = (indoor && indoorTypes[outdoor]) || outdoor
     const start = new Date(from).toISOString().replace('.000', '')
     const [avg, max] = [pulse(hr['average']), pulse(hr['maximum'])]
     const km = Math.round(distance) / 1000
@@ -151,7 +159,7 @@ class Collector {
       source: 'apple_health',
       source_id: `${start}/${activity}`,
       date,
-      type: type === 'run' && indoor ? 'treadmill' : type,
+      type,
       start,
       duration_min: Math.round((duration / 60) * 10_000) / 10_000,
       ...(km > 0 && km <= 1000 && { distance_km: km }),
@@ -159,13 +167,13 @@ class Collector {
       ...(max && max >= (avg ?? 0) && { max_hr: max }),
       ...(type === 'other' && { note: names[activity] ?? activity.replace(/([a-z])([A-Z])/g, '$1 $2').slice(0, 80) }),
     }
-    this.sessions.push({ from, to: from + duration * 1000, entry, paths: entry.type === 'treadmill' ? [] : paths })
+    this.sessions.push({ from, to: from + duration * 1000, entry, paths: indoor ? [] : paths })
   }
 
   result(): Health {
     // Dieselbe Einheit aus zwei Apps (z. B. Uhr und Lauf-App): Die mit Puls bleibt, sonst die mit Strecke.
     const worth = ({ entry: e }: Session) => (e.avg_hr ? 2 : 0) + (e.distance_km ? 1 : 0)
-    const kind = ({ entry: e }: Session) => (e.type === 'treadmill' ? 'run' : (e.note ?? e.type))
+    const kind = ({ entry: e }: Session) => (e.type === 'treadmill' ? 'run' : e.type === 'indoor_bike' ? 'bike' : (e.note ?? e.type))
     const kept: Session[] = []
     for (const s of this.sessions.sort((a, b) => a.from - b.from || a.to - b.to)) {
       const i = kept.findIndex((k) => kind(k) === kind(s) && 2 * (Math.min(k.to, s.to) - Math.max(k.from, s.from)) >= Math.min(k.to - k.from, s.to - s.from))

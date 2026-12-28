@@ -489,6 +489,66 @@ func TestManyProblemsAreCut(t *testing.T) {
 	}
 }
 
+// Kleine Dateien, die beim Lesen riesig würden oder sehr lange dauerten, fallen früh auf.
+func TestHugeFilesAreRefused(t *testing.T) {
+	const head = `{"format":"gymdeck","version":1,`
+	keys := strings.Builder{}
+	for i := range 1000 {
+		fmt.Fprintf(&keys, `,"x%d":1`, i)
+	}
+	for name, c := range map[string]struct{ file, want string }{
+		"Ausdauer":            {head + `"cardio":[` + strings.Repeat("{},", maxEntries) + "{}]}", "zu viele Einträge"},
+		"Programme":           {head + `"programs":[` + strings.Repeat("{},", maxPrograms) + "{}]}", "zu viele Einträge"},
+		"Sätze":               {head + `"workouts":[{"exercises":[{"sets":[` + strings.Repeat("{},", 100) + "{}]}]}]}", "Zahl der Sätze"},
+		"Übungen":             {head + `"workouts":[{"exercises":[` + strings.Repeat("{},", 100) + "{}]}]}", "Zahl der Übungen"},
+		"ein großer Eintrag":  {head + `"workouts":[{"note":"` + strings.Repeat("x", maxEntrySize) + `"}]}`, "zu groß"},
+		"unbekannte Bereiche": {`{"format":"gymdeck","version":1` + keys.String() + "}", "zu viele unbekannte"},
+		"Zeilen":              {"date,kg\n" + strings.Repeat("2026-01-05,80\n", maxRows+1), "zu viele Zeilen"},
+		"Spalten":             {"date,kg" + strings.Repeat(",", maxCells+1), "zu viele Spalten"},
+	} {
+		p := Parse([]byte(c.file), now)
+		if len(p.Problems) == 0 || !strings.Contains(p.Problems[len(p.Problems)-1].Text, c.want) || len(p.Problems) > maxProblems || len(p.Notes) > maxProblems {
+			t.Errorf("%s: %d Probleme, erwartet %q: %.300v", name, len(p.Problems), c.want, p.Problems)
+		}
+	}
+	// Bei vielen Fehlern stimmt die Zeile weiterhin.
+	p := Parse([]byte(head+"\"cardio\":[\n"+strings.Repeat("1,\n", 10_000)+"1]}"), now)
+	if len(p.Problems) != maxProblems || p.Problems[0].Line != 2 || p.Problems[maxProblems-1].Line != maxProblems+1 {
+		t.Error(len(p.Problems), p.Problems)
+	}
+}
+
+// Solche Zeitpunkte ließen sich speichern, aber nicht mehr lesen. Danach ginge keine Liste mehr auf.
+func TestImpossibleTimes(t *testing.T) {
+	const before, after = "0000-01-01T00:00:00+14:00", "9999-12-31T23:59:59-12:00"
+	for _, at := range []string{before, after} {
+		for _, file := range []string{
+			`"cardio":[{"date":"2026-01-05","type":"run","duration_min":30,"start":"` + at + `"}]`,
+			`"cardio":[{"date":"2026-01-05","type":"run","duration_min":30,"created":"` + at + `"}]`,
+			`"workouts":[{"date":"2026-01-05","exercises":[],"start":"` + at + `"}]`,
+			`"workouts":[{"date":"2026-01-05","exercises":[],"end":"` + at + `"}]`,
+			`"workouts":[{"date":"2026-01-05","exercises":[],"created":"` + at + `"}]`,
+			`"programs":[{"name":"x","schedule":"free","days":[],"created":"` + at + `"}]`,
+		} {
+			if p := Parse([]byte(`{"format":"gymdeck","version":1,`+file+"}"), now); len(p.Problems) != 1 {
+				t.Errorf("%s: %v", file, p.Problems)
+			}
+		}
+	}
+	for file, want := range map[string]int{
+		`"workouts":[{"date":"2026-01-05","exercises":[],"start":"9999-12-31T23:00:00Z","duration_min":120}]`: 1,
+		`"cardio":[{"date":"0026-01-05","type":"run","duration_min":30}]`:                                     1,
+		`"cardio":[{"id":"` + uid(1) + `","date":"0026-01-05","type":"run","duration_min":30}]`:               0, // eigener Export
+		`"body_weight":[{"date":"0026-01-05","kg":80}]`:                                                       1,
+		`"body_weight":[{"date":"0026-01-05","kg":80,"source":"manual"}]`:                                     0,
+		`"cardio":[{"date":"1970-01-01","type":"run","duration_min":30,"start":"00:00"}],"body_weight":[]`:    0,
+	} {
+		if p := Parse([]byte(`{"format":"gymdeck","version":1,`+file+"}"), now); len(p.Problems) != want {
+			t.Errorf("%s: %v", file, p.Problems)
+		}
+	}
+}
+
 func TestMappingToMissingExercise(t *testing.T) {
 	p, _ := build(t, example, state(), map[string]string{"Plank": uid(99)})
 	if len(p.Problems) != 1 || !strings.Contains(p.Problems[0].Text, "Plank") {

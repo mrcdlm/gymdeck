@@ -12,11 +12,44 @@ func TestSpeed(t *testing.T) {
 		{CardioTreadmill, 1000, 3000, Speed{PaceS: 333, PerM: 1000}},
 		{CardioSwim, 1500, 1000, Speed{PaceS: 150, PerM: 100}},
 		{CardioBike, 5400, 30000, Speed{PerHM: 20000}},
+		{CardioIndoorBike, 1800, 12000, Speed{PerHM: 24000}},
+		{CardioRow, 1200, 5000, Speed{PaceS: 120, PerM: 500}},
+		{CardioElliptical, 1200, 2000, Speed{PaceS: 600, PerM: 1000}},
 		{CardioRun, 0, 5000, Speed{}},
 		{CardioBike, 60, 0, Speed{}},
 	} {
 		if got := SpeedOf(c.kind, c.seconds, c.distance); got != c.want {
 			t.Errorf("%s: %+v, erwartet %+v", c.kind, got, c.want)
+		}
+	}
+}
+
+func TestCardioTypes(t *testing.T) {
+	for text, want := range map[string]CardioType{
+		"Crosstrainer": CardioElliptical, "Ergometer": CardioIndoorBike, "RUDERGERÄT": CardioRow, "Stepper": CardioStairs, "Treppe/Stepper": CardioStairs,
+		"Gehen": CardioWalk, "hike": CardioHike, "Sonstige": CardioOther, "Tennis": "",
+	} {
+		if got, ok := CardioTypeOf(text); got != want || ok != (want != "") {
+			t.Errorf("%s: %q", text, got)
+		}
+	}
+	if CardioType("Crosstrainer").Valid() || CardioType("").Valid() || !CardioElliptical.Valid() {
+		t.Error("gültig sind nur die gespeicherten Namen")
+	}
+}
+
+func TestSimilar(t *testing.T) {
+	for _, c := range []struct {
+		a, b CardioType
+		want bool
+	}{
+		{CardioRun, CardioTreadmill, true}, {CardioBike, CardioIndoorBike, true}, {CardioWalk, CardioHike, true}, {CardioOther, CardioOther, true},
+		{CardioElliptical, CardioOther, true}, {CardioRow, CardioOther, true}, {CardioHike, CardioOther, true},
+		{CardioElliptical, CardioRow, false}, {CardioRun, CardioOther, false}, {CardioTreadmill, CardioOther, false}, {CardioIndoorBike, CardioOther, false},
+		{CardioRun, CardioWalk, false}, {CardioRun, CardioBike, false}, {CardioSwim, CardioOther, false},
+	} {
+		if c.a.Similar(c.b) != c.want || c.b.Similar(c.a) != c.want {
+			t.Errorf("%s und %s: erwartet %v", c.a, c.b, c.want)
 		}
 	}
 }

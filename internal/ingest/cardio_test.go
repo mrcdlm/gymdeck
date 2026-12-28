@@ -43,9 +43,10 @@ func TestParse(t *testing.T) {
 		`{"type":"run",` + evening + `,"distance_km":5.2,"avg_hr":141.4,"max_hr":170}`:                                      "run 2030-01-10 17:30 1800 5200 141 170 ",
 		`{"type":"Laufen",` + evening + `,"distance_km":"5,2 km","avg_hr":"141,4 count/min","max_hr":" 170 "}`:              "run 2030-01-10 17:30 1800 5200 141 170 ",
 		`{"type":"Rad","start":"2030-01-10T23:30:00+0000","duration_min":"32,5","distance_km":"","avg_hr":0,"max_hr":null}`: "bike 2030-01-11 23:30 1950 - - - ",
-		`{"type":"Gehen",` + evening + `,"distance_km":"800\u00a0m"}`:                                                       "other 2030-01-10 17:30 1800 800 - - Gehen",
-		`{"type":"Rudern",` + evening + `,"note":"locker"}`:                                                                 "other 2030-01-10 17:30 1800 - - - locker",
-		`[{"type":"LAUFBAND","start":"2030-01-10T18:30:00Z","duration_min":10}]`:                                            "treadmill 2030-01-10 18:30 600 - - - ",
+		`{"type":"Gehen",` + evening + `,"distance_km":"800\u00a0m"}`:                                                       "walk 2030-01-10 17:30 1800 800 - - ",
+		`{"type":"Tennis",` + evening + `}`:                                      "other 2030-01-10 17:30 1800 - - - Tennis",
+		`{"type":"Tennis",` + evening + `,"note":"locker"}`:                      "other 2030-01-10 17:30 1800 - - - locker",
+		`[{"type":"LAUFBAND","start":"2030-01-10T18:30:00Z","duration_min":10}]`: "treadmill 2030-01-10 18:30 600 - - - ",
 	} {
 		if list := parse(t, text); len(list) != 1 || show(list[0]) != want {
 			t.Errorf("%s\n%q statt %q", text, show(list[0]), want)
@@ -73,6 +74,7 @@ func TestParseRejects(t *testing.T) {
 		`{"type":"run","start":"gestern"}`:                                           "gestern",
 		`{"type":"run","start":"2030-01-10T18:30:00Z"}`:                              "end",
 		`{"type":"run","start":"2030-01-21T18:30:00Z","duration_min":5}`:             "Zukunft",
+		`{"type":"run","start":"0000-01-01T00:00:00+14:00","duration_min":5}`:        "zu weit zurück",
 		`{"type":"run","start":"2030-01-10T18:30:00Z","duration_min":1441}`:          "24 Stunden",
 		`{"type":"run","start":"2030-01-10T18:30:00Z","end":"2030-01-10T18:00:00Z"}`: "24 Stunden",
 		`{"type":"run",` + evening + `,"distance_km":"1.234,5"}`:                     "keine Zahl",

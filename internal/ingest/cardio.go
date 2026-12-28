@@ -150,6 +150,9 @@ func (e entry) cardio(source string, now time.Time) (c store.Cardio, err error) 
 	if start.After(now.Add(time.Hour)) {
 		return c, invalid("Der Beginn liegt in der Zukunft")
 	}
+	if start.In(training.Berlin).Format(time.DateOnly) < training.FirstDay || !training.Storable(start) {
+		return c, invalid("Der Beginn liegt zu weit zurück")
+	}
 	seconds := int(math.Round(min(e.DurationMin.value, 1e6) * 60))
 	if !e.DurationMin.known {
 		end, err := moment("end", e.End)

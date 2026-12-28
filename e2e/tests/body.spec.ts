@@ -48,8 +48,12 @@ test('Ausdauer eintragen, ändern und löschen', async ({ browser, page: admin }
   await expect(rows).toContainText('30 km')
   await expect(rows).toContainText('am Kanal')
 
+  // Geräte im Studio sind eigene Arten.
   await page.reload()
   await page.getByRole('button', { name: /^Rad vom .* ändern$/ }).tap()
+  await edit.getByLabel('Art').selectOption({ label: 'Crosstrainer' })
+  await edit.getByRole('button', { name: 'Speichern' }).tap()
+  await page.getByRole('button', { name: /^Crosstrainer vom .* ändern$/ }).tap()
   await edit.getByRole('button', { name: 'Löschen' }).tap()
   await edit.getByRole('button', { name: 'Wirklich löschen' }).tap()
   await expect(page.getByText('Noch nichts eingetragen.')).toBeVisible()

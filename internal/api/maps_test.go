@@ -116,6 +116,9 @@ func TestMapFiles(t *testing.T) {
 		"inzwischen anders": {file, "bytes=0-3", `"alt"`, 412},
 		"hinter dem Ende":   {file, "bytes=100-200", "", 416},
 		"alles auf einmal":  {file, "", "", 400},
+		"bis zum Ende":      {file, "bytes=0-", "", 400},
+		"mehrere":           {file, "bytes=0-3,5-6", "", 400},
+		"zu groß":           {file, "bytes=0-99999999", "", 400},
 		"fehlt":             {"/api/map/gelaende.pmtiles", "bytes=0-3", "", 404},
 		"andere Datei":      {"/api/map/gymdeck.db", "bytes=0-3", "", 404},
 	} {

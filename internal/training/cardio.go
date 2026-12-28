@@ -11,25 +11,28 @@ import (
 type CardioType string
 
 const (
-	CardioRun       CardioType = "run"
-	CardioTreadmill CardioType = "treadmill"
-	CardioBike      CardioType = "bike"
-	CardioSwim      CardioType = "swim"
-	CardioOther     CardioType = "other"
+	CardioRun        CardioType = "run"
+	CardioTreadmill  CardioType = "treadmill"
+	CardioWalk       CardioType = "walk"
+	CardioHike       CardioType = "hike"
+	CardioBike       CardioType = "bike"
+	CardioIndoorBike CardioType = "indoor_bike"
+	CardioElliptical CardioType = "elliptical"
+	CardioRow        CardioType = "row"
+	CardioStairs     CardioType = "stairs"
+	CardioSwim       CardioType = "swim"
+	CardioOther      CardioType = "other"
 )
 
-func (t CardioType) Valid() bool {
-	switch t {
-	case CardioRun, CardioTreadmill, CardioBike, CardioSwim, CardioOther:
-		return true
-	}
-	return false
+// cardioNames enthält jede Art mit ihren deutschen Namen. Der erste ist der aus der Oberfläche.
+var cardioNames = map[CardioType][]string{
+	CardioRun: {"laufen", "lauf"}, CardioTreadmill: {"laufband"}, CardioWalk: {"gehen", "spazieren", "walking"}, CardioHike: {"wandern"},
+	CardioBike: {"rad", "radfahren", "fahrrad"}, CardioIndoorBike: {"ergometer", "heimtrainer", "spinning"},
+	CardioElliptical: {"crosstrainer", "ellipsentrainer"}, CardioRow: {"rudern", "rudergerät"},
+	CardioStairs: {"treppe/stepper", "treppensteigen", "treppe", "stepper"}, CardioSwim: {"schwimmen"}, CardioOther: {"sonstige", "sonstiges"},
 }
 
-var cardioNames = map[CardioType][]string{
-	CardioRun: {"laufen", "lauf"}, CardioTreadmill: {"laufband"}, CardioBike: {"rad", "radfahren", "fahrrad"},
-	CardioSwim: {"schwimmen"}, CardioOther: {"sonstige", "sonstiges"},
-}
+func (t CardioType) Valid() bool { return cardioNames[t] != nil }
 
 // CardioTypeOf versteht auch die deutschen Namen.
 func CardioTypeOf(text string) (CardioType, bool) {
@@ -42,15 +45,25 @@ func CardioTypeOf(text string) (CardioType, bool) {
 	return "", false
 }
 
-// Similar sagt, ob zwei Arten dieselbe Einheit meinen können. Ob ein Lauf auf dem Laufband war, weiß nicht jede Quelle.
+// Similar sagt, ob zwei Arten dieselbe Einheit meinen können. Ob ein Lauf auf dem Laufband war, weiß nicht jede Quelle,
+// und was die eine beim Namen nennt, ist bei der anderen „Sonstige“.
 func (t CardioType) Similar(o CardioType) bool {
-	indoor := func(t CardioType) CardioType {
-		if t == CardioTreadmill {
+	family := func(t CardioType) CardioType {
+		switch t {
+		case CardioTreadmill:
 			return CardioRun
+		case CardioIndoorBike:
+			return CardioBike
+		case CardioHike:
+			return CardioWalk
 		}
 		return t
 	}
-	return indoor(t) == indoor(o)
+	a, b := family(t), family(o)
+	if b == CardioOther {
+		a, b = b, a
+	}
+	return a == b || a == CardioOther && b != CardioRun && b != CardioBike && b != CardioSwim
 }
 
 // Overlap sagt, ob sich zwei Einheiten mindestens zur Hälfte der kürzeren überschneiden. Dann ist es dieselbe.
@@ -68,7 +81,7 @@ func Overlap(a time.Time, aS int, b time.Time, bS int) bool {
 
 // Speed ist das berechnete Tempo. Je Art zählt eine andere Angabe, die andere ist 0.
 type Speed struct {
-	PaceS int `json:"paceS"` // Sekunden je km, beim Schwimmen je 100 m
+	PaceS int `json:"paceS"` // Sekunden je km, beim Schwimmen je 100 m, beim Rudern je 500 m
 	PerHM int `json:"perHM"` // Meter je Stunde, beim Radfahren
 	PerM  int `json:"perM"`  // Strecke, auf die sich PaceS bezieht
 }
@@ -78,12 +91,15 @@ func SpeedOf(t CardioType, durationS, distanceM int) Speed {
 	if durationS <= 0 || distanceM <= 0 {
 		return Speed{}
 	}
-	if t == CardioBike {
+	if t == CardioBike || t == CardioIndoorBike {
 		return Speed{PerHM: int(math.Round(float64(distanceM) * 3600 / float64(durationS)))}
 	}
 	per := 1000
-	if t == CardioSwim {
+	switch t {
+	case CardioSwim:
 		per = 100
+	case CardioRow:
+		per = 500
 	}
 	return Speed{PaceS: int(math.Round(float64(durationS) * float64(per) / float64(distanceM))), PerM: per}
 }

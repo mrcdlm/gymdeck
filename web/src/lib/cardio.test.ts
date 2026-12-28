@@ -25,6 +25,7 @@ test('Zeile in der Liste', () => {
   expect(cardioText(run)).toBe('5 km · 30:05 min · 6:01 min/km · Puls Ø 140 · max. 170')
   expect(cardioText({ ...run, durationS: 3905, distanceM: 27400, paceS: 0, perHM: 25260, avgHr: null })).toBe('27,4 km · 1:05:05 h · 25,3 km/h · Puls max. 170')
   expect(cardioText({ ...run, distanceM: 800, paceS: 135, perM: 100, avgHr: null, maxHr: null })).toBe('800 m · 30:05 min · 2:15 min/100 m')
+  expect(cardioText({ ...run, distanceM: 5000, durationS: 1200, paceS: 120, perM: 500, avgHr: null, maxHr: null })).toBe('5 km · 20:00 min · 2:00 min/500 m')
   expect(cardioText({ ...run, distanceM: null, paceS: 0, avgHr: null, maxHr: null })).toBe('30:05 min')
 })
 

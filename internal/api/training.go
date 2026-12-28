@@ -242,6 +242,9 @@ func (t trainer) saveWorkout(w http.ResponseWriter, r *http.Request, l login) {
 	c.text("Notiz", x.Note, 0, 2000)
 	_, err := time.Parse(time.DateOnly, x.Date)
 	c.that(err == nil, "Ungültiges Datum")
+	for _, at := range []*time.Time{x.StartedAt, x.EndedAt} {
+		c.that(at == nil || training.Storable(*at), "Ungültige Uhrzeit")
+	}
 	c.that(x.StartedAt == nil || x.EndedAt == nil || !x.EndedAt.Before(*x.StartedAt), "Das Ende liegt vor dem Beginn")
 	c.that(len(x.Exercises) <= 100, "Höchstens 100 Übungen je Training")
 

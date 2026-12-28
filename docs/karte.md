@@ -16,7 +16,7 @@ Der Kurzbefehl liefert keine Strecken. Strava (nur mit Abo) und Komoot (nur für
 Die GPX-Dateien liest der Browser. Er lässt Punkte weg, die weniger als 3 m von der Linie abweichen, und schickt nur die Linie: ohne Uhrzeiten,
 Höhen und Geschwindigkeit. Lücken bleiben Lücken, eine Strecke kann aus mehreren Linien bestehen.
 
-**Noch nicht an einem echten Export geprüft.** Der Bau richtet sich nach veröffentlichten Beispielen.
+Gebaut nach veröffentlichten Beispielen, seit 28.12.2026 mit einem echten Export im Einsatz.
 
 ## Speicherung
 - Tabelle `cardio_route`: höchstens eine Strecke je Einheit, mit `user_id`. Löscht man die Einheit, ist auch die Strecke weg.
@@ -34,7 +34,7 @@ Sie liegen auf docker02 unter `/srv/gymdeck-karte`, nicht im Image. [karte.sh](.
 | `karte.pmtiles` | Straßen, Wege, Wald, Wasser, Orte bis Zoom 14 | [Protomaps](https://docs.protomaps.com/) aus OpenStreetMap (ODbL) | 3,5 GB |
 | `gelaende.pmtiles` | Höhen bis Zoom 12 | [Mapterhorn](https://mapterhorn.com/), amtliche Quellen | 1,3 GB |
 
-- gymdeck liefert die Dateien selbst aus, nur nach Anmeldung und nur stückweise (`Range`). Wer mitliest, sieht Bytebereiche statt Koordinaten.
+- gymdeck liefert die Dateien selbst aus, nur nach Anmeldung und nur stückweise (`Range`, ein Bereich mit Anfang und Ende, höchstens 16 MB). Wer mitliest, sieht Bytebereiche statt Koordinaten.
   Mit Kenntnis der Datei ließe sich daraus aber die Gegend ableiten. Erfolgreiche Zugriffe stehen deshalb nicht im normalen Log.
 - Wird eine Datei während der Anzeige ersetzt, merkt die App das am `ETag`.
 - Die Herkunft steht auf der Karte, alle Quellen und Lizenzen in `web/public/lizenzen.txt`.

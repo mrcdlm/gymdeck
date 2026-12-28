@@ -1,5 +1,6 @@
 <script lang="ts">
   import { message } from './api'
+  import { types } from './cardio'
   import { formatTime } from './device'
   import { navigate } from './router.svelte'
   import { authed } from './session.svelte'
@@ -120,7 +121,7 @@
         <li>„Datum formatieren“ wie oben</li>
         <li>„An Textdatei anhängen“: <code>gymdeck-offen.txt</code>, neue Zeile, Text <code>Laufen;[Datei];[Datum]</code></li>
       </ol>
-      <p>Als Art gehen Laufen, Laufband, Rad und Schwimmen. Alles andere, z. B. Gehen, wird „Sonstige“.</p>
+      <p>Als Art gehen {Object.values(types).slice(0, -1).join(', ')}. Alles andere, z. B. Tennis, wird „Sonstige“.</p>
       <h3>3. Senden</h3>
       <p>Neuer Kurzbefehl „gymdeck senden“:</p>
       <ol>

@@ -81,6 +81,8 @@ test('Arten, Einheiten und fehlende Angaben', async () => {
   const { cardio } = await scan(
     workout('Running', '2026-01-01 08:00:00 +0100', '', '20', '<MetadataEntry key="HKIndoorWorkout" value="1"/>'),
     workout('Cycling', '2026-01-02 08:00:00 +0100', 'totalDistance="10" totalDistanceUnit="mi"'),
+    workout('Cycling', '2026-01-02 18:00:00 +0100', '', '45', '<MetadataEntry key="HKIndoorWorkout" value="1"/>'),
+    workout('Elliptical', '2026-01-02 20:00:00 +0100', '', '15', '<MetadataEntry key="HKIndoorWorkout" value="1"/>'),
     workout('Swimming', '2026-01-03 08:00:00 +0100', '', '30', '<WorkoutStatistics type="HKQuantityTypeIdentifierDistanceSwimming" sum="1000" unit="yd"/>'),
     workout('Walking', '2026-01-04 08:00:00 +0100', 'totalDistance="3" totalDistanceUnit="Seemeilen"'),
     workout('DiscSports', '2026-01-05 08:00:00 +0100', 'totalDistance="0" totalDistanceUnit="km"'),
@@ -89,10 +91,12 @@ test('Arten, Einheiten und fehlende Angaben', async () => {
   expect(cardio.map((c) => [c.type, c.distance_km, c.note, c.duration_min])).toEqual([
     ['treadmill', undefined, undefined, 20],
     ['bike', 16.093, undefined, 30.5],
+    ['indoor_bike', undefined, undefined, 45],
+    ['elliptical', undefined, undefined, 15],
     ['swim', 0.914, undefined, 30],
-    ['other', undefined, 'Gehen', 30.5],
+    ['walk', undefined, undefined, 30.5],
     ['other', undefined, 'Disc Sports', 30.5],
-    ['other', undefined, 'Rudern', 10],
+    ['row', undefined, undefined, 10],
   ])
 })
 
