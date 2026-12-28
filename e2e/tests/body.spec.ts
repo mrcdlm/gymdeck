@@ -86,7 +86,12 @@ test('Körpergewicht: ein Wert am Tag, Durchschnitt je Woche', async ({ browser,
   await enter('2026-01-05', 'schwer')
   await expect(page.getByRole('alert').filter({ hasText: '80,5' })).toBeVisible()
   await enter('2026-01-05', '81')
-  await expect(page.getByLabel('Gewicht in kg')).toHaveValue('')
+  // Danach steht der letzte Wert schon da, meistens genügt ein Tipp auf − oder +.
+  await expect(page.getByLabel('Gewicht in kg')).toHaveValue('81')
+  await page.getByRole('button', { name: '0,1 kg weniger' }).tap()
+  await page.getByRole('button', { name: '0,1 kg weniger' }).tap()
+  await page.getByRole('button', { name: '0,1 kg mehr' }).tap()
+  await expect(page.getByLabel('Gewicht in kg')).toHaveValue('80,9')
   await enter('2026-01-11', '80,0')
   await expect(page.getByRole('region', { name: 'Wochendurchschnitt' })).toContainText('80,5 kg')
   await enter('2026-01-12', '79.8')
@@ -97,6 +102,7 @@ test('Körpergewicht: ein Wert am Tag, Durchschnitt je Woche', async ({ browser,
   // Ein zweiter Wert am selben Tag ersetzt den ersten, vorher steht da ein Hinweis.
   await page.getByLabel('Tag').fill('2026-01-12')
   await expect(page.getByText('stehen schon 79,8 kg da')).toBeVisible()
+  await expect(page.getByLabel('Gewicht in kg')).toHaveValue('79,8')
   await enter('2026-01-12', '80,1')
   await expect(mean).toContainText('80,1 kg')
   const weeks = page.getByRole('region', { name: 'Alle Werte' })

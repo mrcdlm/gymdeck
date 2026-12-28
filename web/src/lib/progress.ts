@@ -28,6 +28,8 @@ export interface Strength {
   workouts: number
   /** Veränderung seit dem ersten Training in Prozent. */
   changePct: number | null
+  /** Messwert der letzten Trainings, ältestes zuerst. */
+  trail: number[]
 }
 
 export interface Muscle {
@@ -35,6 +37,8 @@ export interface Muscle {
   sets: number
   /** 0 = untrainiert, 1 = bis 7 Sätze, 2 = bis 15, 3 = ab 16 */
   level: number
+  /** Übungen der letzten 28 Tage, die mit den meisten Sätzen zuerst. */
+  exercises: { id: string; sets: number }[]
 }
 
 export interface Progress {
@@ -88,6 +92,17 @@ export const setsText = (n: number) => (n === 1 ? '1 Satz' : `${n} Sätze`)
 
 /** Die drei Übungen mit der größten Steigerung. Solange es keine gibt, die zuletzt trainierten. */
 export const strongest = (list: Strength[]) => list.toSorted((a, b) => (b.changePct ?? -Infinity) - (a.changePct ?? -Infinity) || 0).slice(0, 3)
+
+/** Punkte der kleinen Verlaufslinie. Ein einzelner Wert ergibt keine Linie, gleiche Werte liegen in der Mitte. */
+export function sparkline(values: number[], width: number, height: number, edge: number): [x: number, y: number][] {
+  if (values.length < 2) return []
+  const [low, high] = [Math.min(...values), Math.max(...values)]
+  const round = (n: number) => Math.round(n * 10) / 10
+  return values.map((v, i) => [
+    round(edge + (i / (values.length - 1)) * (width - 2 * edge)),
+    round(high === low ? height / 2 : height - edge - ((v - low) / (high - low)) * (height - 2 * edge)),
+  ])
+}
 
 /** Lage der Punkte im Kraftverlauf. points: ältester zuerst. */
 export function strengthChart(points: Point[], measure: Measure, box: { left: number; right: number; top: number; bottom: number }) {

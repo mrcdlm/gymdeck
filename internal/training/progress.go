@@ -103,23 +103,39 @@ type Muscle struct {
 	Name  string `json:"name"`
 	Sets  int    `json:"sets"`
 	Level int    `json:"level"`
+	// Exercises sind die Übungen hinter der Zahl, die mit den meisten Sätzen zuerst.
+	Exercises []ExerciseSets `json:"exercises"`
+}
+
+// ExerciseSets zählt die Sätze einer Übung.
+type ExerciseSets struct {
+	ID   string `json:"id"`
+	Sets int    `json:"sets"`
 }
 
 // Heatmap zählt jeden Satz der letzten 28 Tage für jede zugeordnete Muskelgruppe voll. muscles gilt je Übung.
 func Heatmap(sets []Done, muscles map[string][]string, today string) []Muscle {
 	from := addDays(today, 1-HeatDays)
 	count := map[string]int{}
+	parts := map[string][]ExerciseSets{}
 	for _, d := range sets {
 		if d.Date < from || d.Date > today {
 			continue
 		}
 		for _, m := range muscles[d.ExerciseID] {
 			count[m]++
+			i := slices.IndexFunc(parts[m], func(e ExerciseSets) bool { return e.ID == d.ExerciseID })
+			if i < 0 {
+				i = len(parts[m])
+				parts[m] = append(parts[m], ExerciseSets{ID: d.ExerciseID})
+			}
+			parts[m][i].Sets++
 		}
 	}
 	out := make([]Muscle, 0, len(Muscles))
 	for _, name := range Muscles {
-		out = append(out, Muscle{Name: name, Sets: count[name], Level: heatLevel(count[name])})
+		slices.SortStableFunc(parts[name], func(a, b ExerciseSets) int { return b.Sets - a.Sets })
+		out = append(out, Muscle{Name: name, Sets: count[name], Level: heatLevel(count[name]), Exercises: append([]ExerciseSets{}, parts[name]...)})
 	}
 	return out
 }

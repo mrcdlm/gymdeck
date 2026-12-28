@@ -65,8 +65,20 @@ func TestHeatmap(t *testing.T) {
 	if len(sets) != 66 {
 		t.Fatalf("%d Sätze", len(sets))
 	}
-	want := []Muscle{{"Brust", 12, 2}, {"Rücken", 12, 2}, {"unterer Rücken", 4, 1}, {"Schultern", 4, 1}, {"Bizeps", 4, 1}, {"Trizeps", 4, 1}, {"Unterarme", 0, 0},
-		{"Bauch", 4, 1}, {"Oberschenkel vorne", 16, 3}, {"Oberschenkel hinten", 6, 1}, {"Gesäß", 12, 2}, {"Waden", 0, 0}}
+	want := []Muscle{
+		{"Brust", 12, 2, []ExerciseSets{{"Brustpresse", 6}, {"Schrägbankdrücken Maschine", 6}}},
+		{"Rücken", 12, 2, []ExerciseSets{{"Latzug", 6}, {"Rudern sitzend", 6}}},
+		{"unterer Rücken", 4, 1, []ExerciseSets{{"Rückenstrecker", 4}}},
+		{"Schultern", 4, 1, []ExerciseSets{{"Schulterpresse", 4}}},
+		{"Bizeps", 4, 1, []ExerciseSets{{"Bizepsmaschine", 4}}},
+		{"Trizeps", 4, 1, []ExerciseSets{{"Trizepsmaschine", 4}}},
+		{"Unterarme", 0, 0, []ExerciseSets{}},
+		{"Bauch", 4, 1, []ExerciseSets{{"Bauchmaschine/Crunch", 4}}},
+		{"Oberschenkel vorne", 16, 3, []ExerciseSets{{"Beinpresse", 6}, {"Beinpresse Füße tief", 6}, {"Beinstrecker", 4}}},
+		{"Oberschenkel hinten", 6, 1, []ExerciseSets{{"Beinbeuger", 6}}},
+		{"Gesäß", 12, 2, []ExerciseSets{{"Beinpresse", 6}, {"Beinpresse Füße tief", 6}}},
+		{"Waden", 0, 0, []ExerciseSets{}},
+	}
 	if got := Heatmap(sets, muscles, "2026-02-01"); !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v", got)
 	}

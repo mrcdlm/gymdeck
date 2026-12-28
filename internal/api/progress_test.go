@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
@@ -67,6 +68,9 @@ func TestProgress(t *testing.T) {
 	if e.ID != old.Exercises[0].ExerciseID || e.Measure != training.MeasureOneRepMax || e.Workouts != 2 || e.First.Date != back(60) ||
 		e.Last.Score != 120000 || e.Last.Value != 15 || e.Best.Score != 120000 || e.ChangePct == nil || *e.ChangePct != 12 {
 		t.Errorf("%+v", e)
+	}
+	if !reflect.DeepEqual(e.Trail, []int{e.First.Score, 120000}) {
+		t.Errorf("Verlauf: %v", e.Trail)
 	}
 	if one := p.Exercises[1]; one.ID != second.ExerciseID || one.Workouts != 1 || one.ChangePct != nil {
 		t.Errorf("%+v", one)

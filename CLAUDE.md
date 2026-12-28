@@ -12,6 +12,7 @@ Weitere Dokumente (bei Bedarf lesen):
 
 ## Stand (28.12.2026)
 **v0.8.0** (Einstellungen je Übung, Neuaufbau bei Stillstand, Abschluss mit Bestwerten; mit Migration) ist die neueste Version.
+**0.9.0** (neue Muskel-Figur zum Antippen, Verlaufslinien, vorausgefülltes Körpergewicht, dunklere Karten; ohne Migration) ist gebaut, aber noch nicht veröffentlicht.
 Auf docker02 lief zuletzt v0.5.0.
 
 | Phase | Stand | Offen |
@@ -142,7 +143,7 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
   Bestwerte (Messwert wie beim 1RM). Verglichen wird nur mit früheren Trainings. Die erste Ausführung einer Übung ist kein Bestwert.
 - **Gewichtstrend:** Hauptwert ist der Durchschnitt der Woche (Mo–So). Trendlinie: lineare Regression über die
   Wochenmittel der letzten 12 Wochen, ab 3 Wochen. Tageswerte nur klein im Hintergrund.
-- **Schnittstelle:** `GET /api/progress` (Heatmap, Volumen, Stand je Übung), `GET /api/progress/exercises/{id}` (ganzer Verlauf),
+- **Schnittstelle:** `GET /api/progress` (Heatmap samt Übungen je Muskelgruppe, Volumen, Stand je Übung mit den letzten 12 Werten), `GET /api/progress/exercises/{id}` (ganzer Verlauf),
   der Trend kommt mit `GET /api/body-weight`.
 - **Kalender:** Gym, Ausdauer, beides, Pause, heute. Ein Training ohne Arbeitssatz zählt nicht. `GET /api/calendar?from=&to=`
   liefert höchstens 62 Tage. Trainings, die nur auf dem Gerät liegen, ergänzt das Frontend.
@@ -216,7 +217,7 @@ Die App steht im Internet und enthält Gesundheitsdaten. Sicherheit geht vor Beq
 Look aus `docs/design/`: Glas-Karten über Sonnenuntergang, große leichte Zahlen, Dock unten. Immer dunkel.
 Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (sie laden z. B. Google Fonts).
 
-- Farben: Karten `rgba(14,18,36,.52)` mit Blur, Akzent `#a9c8ff`, Gym `#b5a4ff`, Ausdauer `#7ee0b0`, Hinweis `#ffd28a`,
+- Farben: Karten `rgba(14,18,36,.7)` mit Blur (dunkler als in der Vorlage, sonst stört der helle Streifen beim Lesen), Akzent `#a9c8ff`, Gym `#b5a4ff`, Ausdauer `#7ee0b0`, Hinweis `#ffd28a`,
   zweite Linie `#d7b4ff`. Heatmap `#F5C451`, `#F08A3C`, `#E8505B`, untrainiert `#8a91a3`. Als CSS-Variablen anlegen.
 - Inter 300–600, große Zahlen in 300, Ziffern `tabular-nums`. Deutsche Schreibweise: `10.733`, `108,2 kg`, `23.12.`
 - **Mobil zuerst (390 px).** Bedienflächen ab 44 px, Wichtiges in Daumenreichweite unten, Safe Areas beachten.
@@ -237,13 +238,15 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
 - Die Ansicht zum Eintragen der Sätze (`Workout.svelte`, `Sets.svelte`) hat sich bewährt und bleibt, wie sie ist.
 - Klassen in `app.css` gelten überall. Vor einem neuen Namen prüfen, ob ihn schon eine Komponente nutzt (z. B. `.row` in `Sets.svelte`).
 - Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen (`BILDER=1 npx playwright test progress` in `/e2e`). Die Tests prüfen Breite und Größen, nicht das Aussehen.
+- Die Muskel-Figur (`BodyMap.svelte`, Formen in `bodypaths.ts`) stammt aus react-native-body-highlighter (MIT). Fremdes im Frontend steht mit Lizenztext
+  in `web/public/lizenzen.txt`. Antippen geht auch über die Liste darunter, denn manche Muskeln sind in der Figur schmal.
 - Gym ist ein Quadrat, Ausdauer ein Kreis (`Marks.svelte`), damit es auch ohne Farben geht.
 
 ## Befehle
 ```sh
 go vet ./... && go test ./...
 npm --prefix web run dev | build | lint | test
-npm --prefix e2e test     # baut Frontend und Programm selbst; braucht Browser-Bibliotheken, die im Code Server fehlen
+npm --prefix e2e test     # baut Frontend und Programm selbst; braucht Browser-Bibliotheken, die im Code Server fehlen; dort mit --workers=2
 bash deploy/update_test.sh
 ./scripts/patch.sh        # Sicherheits- und Patch-Update: aktualisieren, testen, nach Rückfrage taggen und pushen
 ```

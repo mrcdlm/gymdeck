@@ -9,7 +9,8 @@
 :root {
   --text: #fff;
   --text-soft: rgb(255 255 255 / 0.82);
-  --glass: rgb(14 18 36 / 0.52);
+  /* Dicht genug, dass Text auch über dem hellen Teil des Verlaufs ruhig steht. */
+  --glass: rgb(14 18 36 / 0.7);
   --glass-solid: #1a2140;
   --glass-border: rgb(255 255 255 / 0.16);
   --accent: #a9c8ff;
@@ -286,6 +287,8 @@ p.notice {
 .tap > span:not(.value, .marks) {
   flex: 1;
   min-width: 0;
+  -webkit-hyphens: auto;
+  hyphens: auto;
   overflow-wrap: anywhere;
 }
 

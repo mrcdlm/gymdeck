@@ -13,6 +13,9 @@ import (
 // volumeBars ist die Zahl der Balken beim Volumen, für Wochen und für Trainings.
 const volumeBars = 12
 
+// trailLen ist die Zahl der Trainings in der kleinen Verlaufslinie je Übung.
+const trailLen = 12
+
 // strengthJSON ist der Stand einer Übung: letztes Training und Veränderung seit dem ersten.
 type strengthJSON struct {
 	ID        string           `json:"id"`
@@ -24,6 +27,7 @@ type strengthJSON struct {
 	Best      training.Point   `json:"best"`
 	Workouts  int              `json:"workouts"`
 	ChangePct *int             `json:"changePct"` // nil = erst ein Training oder von 0 aus
+	Trail     []int            `json:"trail"`     // Messwert der letzten Trainings, ältestes zuerst
 }
 
 // strengthOf fasst den Verlauf zusammen. points darf nicht leer sein.
@@ -33,6 +37,9 @@ func strengthOf(e store.Exercise, m training.Measure, points []training.Point) s
 		if p.Score > out.Best.Score {
 			out.Best = p
 		}
+	}
+	for _, p := range points[max(0, len(points)-trailLen):] {
+		out.Trail = append(out.Trail, p.Score)
 	}
 	if len(points) > 1 && out.First.Score > 0 {
 		pct := int(math.Round(100 * (float64(out.Last.Score)/float64(out.First.Score) - 1)))

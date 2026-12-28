@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { percentText, type Point, pointText, scoreText, type Strength, strengthChart, strongest, volumeChange, volumeText } from './progress'
+import { percentText, type Point, pointText, scoreText, sparkline, type Strength, strengthChart, strongest, volumeChange, volumeText } from './progress'
 
 // Alle Werte sind erfunden.
 const point = (date: string, score: number): Point => ({ workoutId: date, date, day: 'Plan A', score, weightG: 90_000, value: 10, volumeG: 0 })
@@ -29,6 +29,16 @@ describe('strongest', () => {
   it('zeigt die größte Steigerung zuerst, ohne Steigerung die Reihenfolge vom Server', () => {
     expect(strongest([of('a', null), of('b', 5), of('c', 20), of('d', -3), of('e', 7)]).map((e) => e.id)).toEqual(['c', 'e', 'b'])
     expect(strongest([of('a', null), of('b', null)]).map((e) => e.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('sparkline', () => {
+  it('zeichnet von links nach rechts, mehr ist oben', () => {
+    expect(sparkline([10, 30, 20], 48, 22, 3)).toEqual([[3, 19], [24, 3], [45, 11]])
+  })
+  it('liegt bei gleichen Werten in der Mitte und braucht zwei', () => {
+    expect(sparkline([5, 5], 48, 22, 3)).toEqual([[3, 11], [45, 11]])
+    expect(sparkline([5], 48, 22, 3)).toEqual([])
   })
 })
 

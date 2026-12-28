@@ -2,6 +2,7 @@
   import { shortDate } from './format'
   import { percentText, pointText, scoreText, type Strength, strongest } from './progress'
   import { navigate } from './router.svelte'
+  import Spark from './Spark.svelte'
 
   /** compact: für die Übersicht, nur die drei größten Steigerungen. */
   const { exercises, compact = false }: { exercises: Strength[]; compact?: boolean } = $props()
@@ -21,7 +22,8 @@
     {#each shown as e (e.id)}
       <li>
         <a class="tap" href="/kraft/{e.id}" onclick={navigate}>
-          <span>{e.name}<small>{pointText(e.last, e.kind)} · {shortDate(e.last.date)}</small></span>
+          <span>{#each e.name.split('/') as part, i (i)}{#if i}/<wbr />{/if}{part}{/each}<small>{pointText(e.last, e.kind)} · {shortDate(e.last.date)}</small></span>
+          <Spark values={e.trail} />
           <span class="value">{scoreText(e.measure, e.last.score)}{#if e.changePct !== null}<small class={{ up: e.changePct > 0 }}>{percentText(e.changePct)}</small>{/if}</span>
         </a>
       </li>
@@ -35,6 +37,7 @@
     color: var(--text-soft);
   }
   .value {
+    min-width: 62px;
     text-align: right;
   }
   .up {

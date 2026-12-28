@@ -8,7 +8,8 @@
 
   let list = $state.raw<(Page<Week> & { trend: Trend | null }) | null>(null)
   let date = $state(today())
-  let weight = $state('')
+  /** Eingabe. null = Vorschlag. */
+  let typed = $state<string | null>(null)
   let confirm = $state(false)
   let field = $state<HTMLInputElement>()
   let error = $state('')
@@ -17,6 +18,14 @@
   const latest = $derived(list?.entries[0])
   /** Was für den gewählten Tag schon dasteht und beim Speichern ersetzt wird. */
   const before = $derived(list?.entries.flatMap((w) => w.days).find((d) => d.date === date))
+
+  /** Vorschlag: der Wert dieses Tages, sonst der letzte. Meistens fehlt dann nur ein Tipp auf − oder +. */
+  const suggested = $derived(before ?? latest?.days.reduce((a, b) => (b.date > a.date ? b : a)))
+  const weight = $derived(typed ?? (suggested ? kg(suggested.weightG) : ''))
+
+  function step(by: number) {
+    typed = kg(Math.min(500_000, Math.max(0, (parseKg(weight) ?? 0) + by)))
+  }
 
   async function run(task: () => Promise<unknown>) {
     error = ''
@@ -46,7 +55,7 @@
   }
 
   function reset() {
-    weight = ''
+    typed = null
     date = today()
     confirm = false
   }
@@ -54,7 +63,7 @@
   /** Holt einen Tag zum Ändern oder Löschen nach oben ins Formular. */
   function pick(day: Week['days'][number]) {
     date = day.date
-    weight = kg(day.weightG)
+    typed = null
     confirm = false
     error = ''
     scrollTo(0, 0)
@@ -79,10 +88,23 @@
     <section class="glass card" aria-labelledby="eintragen">
       <h2 id="eintragen">Gewicht eintragen</h2>
       <form onsubmit={save}>
-        <div class="fields">
-          <label>Gewicht in kg <input bind:this={field} bind:value={weight} inputmode="decimal" autocomplete="off" required /></label>
-          <label>Tag <input type="date" bind:value={date} max={today()} required onchange={() => (confirm = false)} /></label>
+        <div class="weight">
+          <button type="button" aria-label="0,1 kg weniger" disabled={!weight} onclick={() => step(-100)}>−</button>
+          <label>
+            Gewicht in kg
+            <input
+              bind:this={field}
+              value={weight}
+              oninput={(e) => (typed = e.currentTarget.value)}
+              onfocus={(e) => e.currentTarget.select()}
+              inputmode="decimal"
+              autocomplete="off"
+              required
+            />
+          </label>
+          <button type="button" aria-label="0,1 kg mehr" disabled={!weight} onclick={() => step(100)}>+</button>
         </div>
+        <label>Tag <input type="date" bind:value={date} max={today()} required onchange={() => (confirm = false)} /></label>
         {#if before}<small>Für diesen Tag stehen schon {kg(before.weightG)} kg da. Speichern ersetzt den Wert.</small>{/if}
         <p class="error" role="alert">{error}</p>
         <div class="buttons">
@@ -152,10 +174,27 @@
   .soft {
     color: var(--text-soft);
   }
-  .fields {
+  .weight {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-    gap: 14px;
+    grid-template-columns: 60px minmax(0, 1fr) 60px;
+    align-items: end;
+    gap: 10px;
+  }
+  .weight button {
+    min-height: 56px;
+    padding: 0;
+    border-radius: 14px;
+    font-size: 26px;
+    font-weight: 300;
+    line-height: 1;
+    /* Schnelles Tippen soll nicht zoomen. */
+    touch-action: manipulation;
+  }
+  .weight input {
+    min-height: 56px;
+    font-size: 24px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
   }
   .buttons {
     display: flex;

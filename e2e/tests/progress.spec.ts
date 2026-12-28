@@ -67,6 +67,19 @@ test('Fortschritt: Kraft, Muskeln, Volumen und Verlauf einer Übung', async ({ b
   for (const text of ['Oberschenkel vorne16', 'Brust12', 'Rücken12', 'Gesäß12', 'Waden0', 'Unterarme0']) await expect(sets.getByRole('listitem').filter({ hasText: new RegExp(`^${text}$`) })).toHaveCount(1)
   await expect(muscles.getByRole('img', { name: /^Vorne: .*Oberschenkel vorne 16 Sätze, Waden 0 Sätze$/ })).toBeVisible()
 
+  // Muskel in der Figur oder in der Liste antippen: die Übungen dazu, auch solche ohne Sätze.
+  await muscles.locator('[data-muscle="Brust"]').tap({ position: { x: 12, y: 14 } })
+  const chest = muscles.getByRole('region', { name: 'Übungen für Brust' })
+  await expect(chest.getByRole('listitem')).toHaveText([/^Brustpresse\s*6 Sätze$/, /^Schrägbankdrücken Maschine\s*6 Sätze$/])
+  await expect(sets.getByRole('button', { name: /^Brust/ })).toHaveAttribute('aria-pressed', 'true')
+  await sets.getByRole('button', { name: /^Waden/ }).tap()
+  await expect(chest).toHaveCount(0)
+  await expect(muscles.getByRole('region', { name: 'Übungen für Waden' })).toContainText('Keine deiner Übungen')
+  await sets.getByRole('button', { name: /^Oberschenkel vorne/ }).tap()
+  const thighs = muscles.getByRole('region', { name: 'Übungen für Oberschenkel vorne' })
+  await expect(thighs.getByRole('listitem').last()).toHaveText(/^Hackenschmidt\s*0 Sätze$/)
+  await expect(strength.locator('polyline')).toHaveCount(13)
+
   const volume = page.getByRole('region', { name: 'Volumen' })
   await expect(volume.getByRole('img', { name: /^Volumen je Woche: / })).toBeVisible()
   await volume.getByRole('button', { name: 'Je Training' }).tap()
