@@ -11,8 +11,7 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (28.12.2026)
-**v0.8.0** (Einstellungen je Übung, Neuaufbau bei Stillstand, Abschluss mit Bestwerten; mit Migration) ist die neueste Version.
-**0.9.0** (neue Muskel-Figur zum Antippen, Verlaufslinien, vorausgefülltes Körpergewicht, dunklere Karten; ohne Migration) ist gebaut, aber noch nicht veröffentlicht.
+**v0.9.0** (neue Muskel-Figur zum Antippen, Verlaufslinien, vorausgefülltes Körpergewicht, dunklere Karten; ohne Migration) ist die neueste Version.
 Auf docker02 lief zuletzt v0.5.0.
 
 | Phase | Stand | Offen |
