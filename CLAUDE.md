@@ -8,11 +8,12 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/betrieb.md](docs/betrieb.md): Hosting, Updates, Backup, Mirror, Pocket ID
 - [docs/post-quanten.md](docs/post-quanten.md): was heute wirklich post-quanten-geschützt ist
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
+- [docs/karte.md](docs/karte.md): Plan für die 3D-Karte (0.10.0) mit offenen Fragen
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (28.12.2026)
 **v0.9.0** (neue Muskel-Figur zum Antippen, Verlaufslinien, vorausgefülltes Körpergewicht, dunklere Karten; ohne Migration) ist die neueste Version.
-Auf docker02 lief zuletzt v0.5.0.
+Auf docker02 lief zuletzt v0.5.0, das Update auf v0.9.0 steht aus (geht direkt, Migrationen laufen beim Start).
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -25,9 +26,12 @@ Auf docker02 lief zuletzt v0.5.0.
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
-1. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
-   Bis dahin ist gymdeck nur im Heimnetz erreichbar.
-2. **Apple Health am echten iPhone testen** (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
+1. **0.10.0: Strecken und 3D-Karte.** Erst die offenen Fragen in docs/karte.md klären (Gebiet, Tabelle, MapLibre, CSP), dann bauen.
+2. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
+   Dazu ein kurzes Sicherheits-Review für alles seit Phase 2, vor allem die Schnittstelle für Apple Health. Bis dahin ist gymdeck nur im Heimnetz erreichbar.
+3. **Am echten iPhone testen:** 0.8.0 und 0.9.0, dazu Apple Health (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
+
+**Ideen, nicht beschlossen:** Meilensteine, weibliche Muskel-Figur.
 
 ## Ziele
 1. Eintragen im Gym mit **einer Hand am iPhone**, auch ohne Empfang.
