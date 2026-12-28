@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { adminView, calendarView, exerciseOf, exerciseView, match, start, views } from './views'
+import { adminView, calendarView, exerciseOf, exerciseView, mapView, match, routeOf, routeView, start, views } from './views'
 
 describe('match', () => {
   it('findet jede Ansicht', () => {
@@ -17,6 +17,11 @@ describe('match', () => {
     expect(match('/kraft/00000000-0000-4000-8000-000000000001/')).toBe(exerciseView)
     expect(exerciseOf('/kraft/ab-12')).toBe('ab-12')
     expect(match('/kraft')).toBe(start)
+  })
+  it('findet die Karte mit allen und mit einer Strecke', () => {
+    expect(match('/karte/')).toBe(mapView)
+    expect(match('/karte/ab-12')).toBe(routeView)
+    expect(routeOf('/karte/ab-12/')).toBe('ab-12')
   })
   it('führt Unbekanntes zur Übersicht', () => {
     expect(match('/gibt-es-nicht')).toBe(start)

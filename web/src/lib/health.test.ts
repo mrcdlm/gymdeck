@@ -1,7 +1,8 @@
 // Alle Werte sind erfunden, der Aufbau folgt dem Export von iOS.
 import { deflateRawSync } from 'node:zlib'
 import { expect, test } from 'vitest'
-import { healthFile, isZip, readHealth, scanHealth, skippedText } from './health'
+import { healthFile, isZip, readHealth, readRoutes, type Routes, scanHealth, skippedText } from './health'
+import { unpack } from './route'
 
 const head = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE HealthData [
@@ -151,6 +152,48 @@ test('Falsche und kaputte Dateien', async () => {
   bytes.fill(0xff, 100, 200)
   await expect(readHealth(new Blob([bytes]))).rejects.toThrow('beschädigt')
   expect(await isZip(new Blob(['{}']))).toBe(false)
+})
+
+const route = (path: string) =>
+  `<WorkoutRoute sourceName="Uhr" startDate="2026-01-05 18:30:00 +0100" endDate="2026-01-05 19:00:30 +0100"><MetadataEntry key="HKMetadataKeySyncVersion" value="2"/><FileReference path="${path}"/></WorkoutRoute>`
+const gpx = (...points: [number, number][]) => `<gpx><trk><trkseg>${points.map(([lon, lat]) => `<trkpt lon="${lon}" lat="${lat}"><ele>1</ele></trkpt>`).join('')}</trkseg></trk></gpx>`
+
+test('Strecken kommen aus den GPX-Dateien der Einheiten ab dem Tag', async () => {
+  const outdoor = (type: string, day: string, ...paths: string[]) => workout(type, `${day} 18:30:00 +0100`, '', '30', paths.map(route).join(''))
+  const file = zip({
+    'apple_health_export/Export.xml': xml(
+      outdoor('Running', '2026-01-05', '/workout-routes/route_2026-01-05_6.30pm.gpx', '/workout-routes/teil2.gpx'),
+      outdoor('Cycling', '2026-01-06', '/workout-routes/fehlt.gpx'),
+      outdoor('Hiking', '2026-01-07', '/workout-routes/route_Ü.gpx'),
+      outdoor('Running', '2025-12-01', '/workout-routes/alt.gpx'),
+      workout('Running', '2026-01-08 18:30:00 +0100', '', '30', `<MetadataEntry key="HKIndoorWorkout" value="1"/>${route('/workout-routes/alt.gpx')}`),
+    ),
+    'apple_health_export/workout-routes/route_2026-01-05_6.30pm.gpx': gpx([10, 50], [10.1, 50.1]),
+    'apple_health_export/workout-routes/teil2.gpx': gpx([10.2, 50.2], [10.3, 50.1]),
+    ['apple_health_export/workout-routes/route_Ü.gpx'.normalize('NFD')]: gpx([11, 51], [11.1, 51]),
+    'apple_health_export/workout-routes/alt.gpx': gpx([12, 52], [12.1, 52]),
+  })
+  const h = await readHealth(file)
+  const routes: Routes = new Map()
+  const shares: number[] = []
+  await readRoutes(file, h, '2026-01-01', routes, (s) => shares.push(s))
+  expect(shares).toEqual([1 / 3, 2 / 3, 1])
+  const lines = (from: string) => (JSON.parse(healthFile(h, from, routes)) as { cardio: { route?: string[] }[] }).cardio.map((c) => c.route?.map(unpack))
+  expect(lines('2026-01-01')).toEqual([[[[10, 50], [10.1, 50.1]], [[10.2, 50.2], [10.3, 50.1]]], undefined, [[[11, 51], [11.1, 51]]], undefined])
+  // Wählt man einen früheren Tag, kommt nur das Fehlende dazu.
+  await readRoutes(file, h, '2025-01-01', routes, (s) => shares.push(s))
+  expect(shares).toHaveLength(4)
+  expect(lines('2025-01-01')[0]).toEqual([[[12, 52], [12.1, 52]]])
+  await expect(readRoutes(file.slice(0, 500), h, '2025-01-01', new Map())).rejects.toThrow('beschädigt')
+})
+
+test('Doppelte Einheit: Die Strecke der anderen App geht nicht verloren', async () => {
+  const other = workout('Running', '2026-01-05 18:31:00 +0100', '', '29', route('/workout-routes/a.gpx'))
+  for (const parts of [[run, other], [other, run]]) {
+    const h = await scan(...parts)
+    expect([...h.paths]).toEqual([[h.cardio[0]!.source_id, ['/workout-routes/a.gpx']]])
+    expect(h.cardio[0]!.avg_hr).toBe(147)
+  }
 })
 
 test('Datei für die Vorschau enthält nur Neueres', async () => {

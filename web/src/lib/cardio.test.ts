@@ -15,6 +15,7 @@ const run: Cardio = {
   maxHr: 170,
   note: 'am Kanal',
   source: 'manual',
+  route: false,
   paceS: 361,
   perM: 1000,
   perHM: 0,

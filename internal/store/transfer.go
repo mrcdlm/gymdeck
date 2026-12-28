@@ -126,7 +126,7 @@ func loadState(ctx context.Context, tx *sql.Tx, userID string) (State, error) {
 		return out, err
 	}
 
-	if out.Cardio, err = query(ctx, tx, (*Cardio).fields, `SELECT `+cardioColumns+` FROM cardio WHERE user_id = ?
+	if out.Cardio, err = query(ctx, tx, (*Cardio).fields, cardioSelect+` WHERE user_id = ?
 		ORDER BY local_date, coalesce(started_at, ''), created_at, id`, userID); err != nil {
 		return out, err
 	}

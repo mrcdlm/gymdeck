@@ -3,7 +3,8 @@ import { cardioText, type CardioType, types } from './cardio'
 import { kg } from './format'
 import type { Kind } from './workout'
 
-type Status = 'new' | 'same' | 'changed' | 'deleted'
+/** route: Die Einheit ist da, nur ihre aufgezeichnete Strecke kommt dazu. */
+type Status = 'new' | 'same' | 'changed' | 'deleted' | 'route'
 
 interface Base {
   /** ID, beim Gewicht der Tag */
@@ -18,7 +19,7 @@ interface Base {
 export type PreviewEntry = Base &
   (
     | { kind: 'workout'; name?: string; exercises?: number; sets?: number }
-    | { kind: 'cardio'; /** nur bei Sonstigem, z. B. „Gehen“ */ name?: string; type: CardioType; durationS?: number; distanceM?: number }
+    | { kind: 'cardio'; /** nur bei Sonstigem, z. B. „Gehen“ */ name?: string; type: CardioType; durationS?: number; distanceM?: number; route?: boolean }
     | { kind: 'weight'; weightG: number }
   )
 
@@ -62,13 +63,13 @@ export function entryText(e: PreviewEntry): string {
   if (e.kind === 'weight') return `Körpergewicht · ${kg(e.weightG)} kg`
   if (e.kind === 'cardio') {
     const { durationS = null, distanceM = null } = e
-    return [e.name || types[e.type], cardioText({ durationS, distanceM, avgHr: null, maxHr: null, paceS: 0, perM: 0, perHM: 0 })].join(' · ')
+    return [e.name || types[e.type], cardioText({ durationS, distanceM, avgHr: null, maxHr: null, paceS: 0, perM: 0, perHM: 0 }), e.route && 'mit Strecke'].filter(Boolean).join(' · ')
   }
   return `${e.name ?? ''} · ${count(e.exercises ?? 0, 'Übung', 'Übungen')}, ${count(e.sets ?? 0, 'Satz', 'Sätze')}`
 }
 
 /** Neues ist vorausgewählt. Was etwas überschreibt, zurückholt oder doppelt sein könnte, wählt man selbst. */
-export const preselected = (e: PreviewEntry) => e.status === 'new' && !e.sameDay
+export const preselected = (e: PreviewEntry) => e.status === 'route' || (e.status === 'new' && !e.sameDay)
 
 /** Auswahl nach einer neuen Vorschau: Eigene Entscheidungen bleiben, solange sich am Eintrag nichts geändert hat. */
 export function select(next: PreviewEntry[], before: PreviewEntry[], chosen: ReadonlySet<string>): Set<string> {
@@ -85,7 +86,12 @@ export interface Group {
 /** Teilt die Einträge danach auf, was mit ihnen passiert. Leere Gruppen fehlen. */
 export function groups(list: PreviewEntry[]): Group[] {
   return [
-    { title: 'Neu', hint: '', entries: list.filter(preselected) },
+    { title: 'Neu', hint: '', entries: list.filter((e) => e.status === 'new' && !e.sameDay) },
+    {
+      title: 'Strecke ergänzen',
+      hint: 'Diese Einheiten hast du schon. Dazu kommt nur die aufgezeichnete Strecke für die Karte.',
+      entries: list.filter((e) => e.status === 'route'),
+    },
     {
       title: 'Vielleicht doppelt',
       hint: 'An diesen Tagen gibt es in gymdeck schon etwas Ähnliches. Wähle nur aus, was wirklich fehlt.',

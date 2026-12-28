@@ -1,4 +1,4 @@
-import { exerciseOf, match } from './views'
+import { exerciseOf, match, routeOf } from './views'
 
 let path = $state(location.pathname)
 
@@ -13,6 +13,10 @@ export const router = {
   /** Übung, deren Verlauf offen ist. */
   get exercise() {
     return exerciseOf(path)
+  },
+  /** Einheit, deren Strecke offen ist. */
+  get route() {
+    return routeOf(path)
   },
 }
 

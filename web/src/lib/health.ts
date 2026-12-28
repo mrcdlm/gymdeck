@@ -3,6 +3,7 @@ import { ApiError } from './api'
 import type { CardioType } from './cardio'
 import { addDays } from './dates'
 import { today } from './format'
+import { pack, parseGpx } from './route'
 import { brokenZip, unzip, zipEntries } from './zip'
 
 interface HealthCardio {
@@ -20,6 +21,8 @@ interface HealthCardio {
 
 export interface Health {
   cardio: HealthCardio[]
+  /** Dateien mit der aufgezeichneten Strecke, nach source_id */
+  paths: Map<string, string[]>
   /** Datum jedes ausgelassenen Eintrags, nach Grund */
   skipped: Record<Skip, string[]>
 }
@@ -106,6 +109,7 @@ interface Session {
   from: number
   to: number
   entry: HealthCardio
+  paths: string[]
 }
 
 /** Sammelt Workouts aus einzelnen XML-Elementen. */
@@ -130,8 +134,10 @@ class Collector {
     let distance = measure(a['totalDistance'], a['totalDistanceUnit'], meters)
     let indoor = false
     let hr: Record<string, string> = {}
+    const paths: string[] = []
     for (const part of parts) {
       const p = attributes(part)
+      if (part.startsWith('<FileReference') && /\.gpx$/i.test(p['path'] ?? '')) paths.push(p['path']!)
       if (part.startsWith('<MetadataEntry') && p['key'] === 'HKIndoorWorkout') indoor = p['value'] === '1'
       if (!part.startsWith('<WorkoutStatistics')) continue
       if (p['type'] === 'HKQuantityTypeIdentifierHeartRate') hr = p
@@ -153,7 +159,7 @@ class Collector {
       ...(max && max >= (avg ?? 0) && { max_hr: max }),
       ...(type === 'other' && { note: names[activity] ?? activity.replace(/([a-z])([A-Z])/g, '$1 $2').slice(0, 80) }),
     }
-    this.sessions.push({ from, to: from + duration * 1000, entry })
+    this.sessions.push({ from, to: from + duration * 1000, entry, paths: entry.type === 'treadmill' ? [] : paths })
   }
 
   result(): Health {
@@ -166,11 +172,14 @@ class Collector {
       if (i < 0) kept.push(s)
       else {
         this.skipped.twice.push(s.entry.date)
-        if (worth(s) > worth(kept[i]!)) kept[i] = s
+        const [best, other] = worth(s) > worth(kept[i]!) ? [s, kept[i]!] : [kept[i]!, s]
+        // Die Strecke hat vielleicht nur die andere App aufgezeichnet.
+        kept[i] = { ...best, paths: best.paths.length ? best.paths : other.paths }
       }
     }
     return {
       cardio: kept.map((s) => s.entry),
+      paths: new Map(kept.filter((s) => s.paths.length).map((s) => [s.entry.source_id, s.paths])),
       skipped: this.skipped,
     }
   }
@@ -247,9 +256,39 @@ export async function readHealth(file: Blob, progress: (share: number) => void =
 
 export const isZip = async (file: Blob) => (await file.slice(0, 4).text()) === 'PK\u0003\u0004'
 
+/** Fertig verpackte Strecken nach source_id. Leer heißt: gelesen, aber ohne brauchbare Punkte. */
+export type Routes = Map<string, string[]>
+
+/** Liest die Strecken aller Einheiten ab dem Tag, die in routes noch fehlen. Es sind viele große Dateien, deshalb eine nach der anderen. */
+export async function readRoutes(file: Blob, h: Health, from: string, routes: Routes, progress: (share: number) => void = () => {}): Promise<void> {
+  const wanted = h.cardio.filter((c) => c.date >= from && h.paths.has(c.source_id) && !routes.has(c.source_id))
+  if (!wanted.length) return
+  try {
+    // Im Archiv steht davor noch ein Ordner, dessen Name von der Sprache abhängen kann.
+    const short = (name: string) => name.normalize('NFC').split('/').slice(-2).join('/')
+    const files = new Map((await zipEntries(file)).filter((e) => /\.gpx$/i.test(e.name)).map((e) => [short(e.name), e]))
+    for (const [i, { source_id }] of wanted.entries()) {
+      const lines = []
+      for (const path of h.paths.get(source_id)!) {
+        const entry = files.get(short(path))
+        if (entry) lines.push(...parseGpx(await new Response(await unzip(file, entry)).text()))
+      }
+      routes.set(source_id, pack(lines))
+      progress((i + 1) / wanted.length)
+    }
+  } catch (err) {
+    // iOS gibt eine Datei aus der Cloud nach einer Weile manchmal nicht mehr her.
+    throw err instanceof DOMException && err.name === 'NotReadableError' ? new ApiError(422, 'Die ZIP-Datei lässt sich nicht mehr lesen, bitte wähle sie noch einmal') : brokenZip()
+  }
+}
+
 /** Alles ab dem Tag als Datei im Format von gymdeck, für die übliche Vorschau. */
-export const healthFile = (h: Health, from: string) =>
-  JSON.stringify({ format: 'gymdeck', version: 1, cardio: h.cardio.filter((c) => c.date >= from) })
+export const healthFile = (h: Health, from: string, routes: Routes = new Map()) =>
+  JSON.stringify({
+    format: 'gymdeck',
+    version: 1,
+    cardio: h.cardio.filter((c) => c.date >= from).map((c) => (routes.get(c.source_id)?.length ? { ...c, route: routes.get(c.source_id) } : c)),
+  })
 
 const reasons: Record<Skip, (n: number) => string> = {
   strength: (n) => `${n} × Krafttraining, das trägst du unter Training ein`,

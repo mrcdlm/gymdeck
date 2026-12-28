@@ -133,7 +133,7 @@ func (s *Store) Exercises(ctx context.Context, userID string) ([]Exercise, error
 
 func loadExercises(ctx context.Context, db queryer, userID string) ([]Exercise, error) {
 	return query(ctx, db, func(e *Exercise) []any {
-		return []any{&e.ID, &e.Name, &e.Kind, &e.StepG, &e.Archived, settingsScan{&e.Settings}, listScan{&e.Muscles}}
+		return []any{&e.ID, &e.Name, &e.Kind, &e.StepG, &e.Archived, jsonScan{&e.Settings}, listScan{&e.Muscles}}
 	}, `SELECT e.id, e.name, e.kind, e.step_g, e.archived, e.settings,
 			coalesce((SELECT group_concat(muscle, ',') FROM exercise_muscle WHERE exercise_id = e.id), '')
 		FROM exercise e WHERE e.user_id = ? ORDER BY e.name`, userID)
@@ -150,14 +150,15 @@ func (l listScan) Scan(v any) error {
 	return nil
 }
 
-type settingsScan struct{ list *[]Setting }
+// jsonScan liest eine Spalte mit JSON.
+type jsonScan struct{ to any }
 
-func (l settingsScan) Scan(v any) error {
+func (j jsonScan) Scan(v any) error {
 	text, ok := v.(string)
 	if !ok {
-		return errors.New("Einstellungen sind kein Text")
+		return errors.New("JSON ist kein Text")
 	}
-	return json.Unmarshal([]byte(text), l.list)
+	return json.Unmarshal([]byte(text), j.to)
 }
 
 // settingsText ist nil, wenn sich nichts ändern soll.

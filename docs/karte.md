@@ -1,49 +1,52 @@
-# 3D-Karte für Ausdauer draußen (geplant für 0.10.0)
+# Strecken und 3D-Karte (ab 0.10.0)
 
-Stand 28.12.2026: recherchiert, **noch nichts gebaut und noch nicht freigegeben**. Vor dem Bau die offenen Fragen klären.
+Die Karte zeigt, wo man draußen gelaufen oder Rad gefahren ist, mit Gelände in 3D. Mehr nicht: keine Suche, keine Planung, keine Navigation.
 
-## Ziel
-Läufe und Radfahrten draußen erscheinen als Strecke auf einer Karte mit Gelände in 3D. Kostenlos, ohne fremde Apps und ohne Anfragen
-an fremde Server: Standortdaten verraten den Wohnort und sind so zu schützen wie Gesundheitsdaten.
+Es gibt **keine Anfragen an fremde Server.** Standortdaten verraten den Wohnort und sind so geschützt wie Gesundheitsdaten.
 
-## Offene Fragen
-1. **Kartengebiet:** nur die Region oder ganz Deutschland? Größen siehe unten.
-2. **Freigabe** für drei Änderungen an verbindlichen Regeln:
-   - neue Tabelle für Strecken (Migration, deshalb Minor-Version)
-   - neue Abhängigkeit MapLibre GL im Frontend
-   - CSP lockern: `img-src` zusätzlich `data:` und `blob:`. Skripte bleiben bei `'self'`, der Worker kommt als eigene Datei
+## In der App
+- `/karte` zeigt alle Strecken, `/karte/<ID>` eine einzelne. Beides ist über Ausdauer erreichbar.
+- Ohne Kartendaten oder ohne WebGL erscheint nur der Umriss der Strecke. gymdeck läuft also auch ohne den Download unten.
+- Die Karte braucht eine Verbindung zu gymdeck, offline gibt es sie nicht.
 
 ## Woher die Strecken kommen
-| Quelle | Ergebnis |
-|---|---|
-| Export aus Apple Health | **Der Weg der Wahl.** Die ZIP-Datei enthält Strecken als `workout-routes/*.gpx` |
-| Kurzbefehl | Unklar, ob er Strecken liefern kann. Am iPhone prüfen |
-| Strava API | Raus: seit Juni 2026 nur mit bezahltem Abo |
-| Komoot API | Raus: nur für Partner |
+Nur aus dem **Export von Apple Health** (`workout-routes/*.gpx` in der ZIP-Datei), siehe [datenquellen.md](datenquellen.md).
+Der Kurzbefehl liefert keine Strecken. Strava (nur mit Abo) und Komoot (nur für Partner) scheiden aus.
 
-Wie bisher soll die ZIP-Datei auf dem Gerät bleiben. Der Browser liest die GPX-Dateien und schickt nur die Strecken der ausgewählten
-Einheiten. Format und Zuordnung zur Einheit vorher an einem echten Export prüfen, der aber nie ins Repo kommt.
+Die GPX-Dateien liest der Browser. Er lässt Punkte weg, die weniger als 3 m von der Linie abweichen, und schickt nur die Linie: ohne Uhrzeiten,
+Höhen und Geschwindigkeit. Lücken bleiben Lücken, eine Strecke kann aus mehreren Linien bestehen.
 
-## Technik
-- **Anzeige:** MapLibre GL 6 (BSD-3), etwa 0,4 MB komprimiert. Erst laden, wenn eine Karte geöffnet wird.
-- **Karte:** Protomaps (Daten von OpenStreetMap).
-- **Gelände:** Mapterhorn (deutsche Quellen unter CC BY 4.0 und dl-de).
-- Die Kartendaten liegen auf docker02 und **nicht im Image**. gymdeck liefert sie selbst aus.
-- Herkunft der Daten muss auf der Karte stehen, Lizenztexte kommen in `web/public/lizenzen.txt`.
+**Noch nicht an einem echten Export geprüft.** Der Bau richtet sich nach veröffentlichten Beispielen.
 
-| Gebiet | Karte | Gelände | Zusammen etwa |
+## Speicherung
+- Tabelle `cardio_route`: höchstens eine Strecke je Einheit, mit `user_id`. Löscht man die Einheit, ist auch die Strecke weg.
+- Format: Liste von Texten im *Encoded Polyline Format* mit 5 Nachkommastellen (etwa 1 m), Breite zuerst.
+  Höchstens 1.000 Linien und 20.000 Punkte.
+- `GET /api/routes` und `GET /api/routes/{id}` liefern nur eigene Strecken, sonst 404.
+- Export und Import nehmen Strecken mit (Feld `route`).
+- Koordinaten kommen nie ins Log.
+
+## Kartendaten
+Sie liegen auf docker02 unter `/srv/gymdeck-karte`, nicht im Image. [karte.sh](../deploy/karte.sh) lädt sie, Einrichtung siehe [betrieb.md](betrieb.md).
+
+| Datei | Inhalt | Quelle | Deutschland |
 |---|---|---|---|
-| 100 × 100 km | 117 MB (Zoom 15) | 34 MB | 150 MB |
-| Deutschland, gröber | 1,8 GB (Zoom 13) | 317 MB (Zoom 11) | 2,1 GB |
-| Deutschland, feiner | 3,5 GB (Zoom 14) | 1,3 GB (Zoom 12) | 4,8 GB |
+| `karte.pmtiles` | Straßen, Wege, Wald, Wasser, Orte bis Zoom 14 | [Protomaps](https://docs.protomaps.com/) aus OpenStreetMap (ODbL) | 3,5 GB |
+| `gelaende.pmtiles` | Höhen bis Zoom 12 | [Mapterhorn](https://mapterhorn.com/), amtliche Quellen | 1,3 GB |
 
-## Beim Bau beachten
-- Strecken haben `user_id`, fremde IDs ergeben 404. Koordinaten nie ins Log.
-- Export und Import müssen Strecken mitnehmen, sonst ist der Export kein vollständiges Backup.
-- Größenlimits prüfen (1 MB je Anfrage, 16 MB beim Import) und lange Strecken ausdünnen.
-- Ohne Kartendaten oder ohne WebGL bleibt die Ausdauer-Ansicht nutzbar, es gibt keine leere Karte.
-- Zum Testen nur erfundene Strecken, keine echten.
-- Versionen, Größen und Lizenzen vor dem Bau noch einmal prüfen.
+- gymdeck liefert die Dateien selbst aus, nur nach Anmeldung und nur stückweise (`Range`). Wer mitliest, sieht Bytebereiche statt Koordinaten.
+  Mit Kenntnis der Datei ließe sich daraus aber die Gegend ableiten. Erfolgreiche Zugriffe stehen deshalb nicht im normalen Log.
+- Wird eine Datei während der Anzeige ersetzt, merkt die App das am `ETag`.
+- Die Herkunft steht auf der Karte, alle Quellen und Lizenzen in `web/public/lizenzen.txt`.
 
-## Quellen
-[MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/), [Protomaps](https://docs.protomaps.com/), [Mapterhorn](https://mapterhorn.com/)
+## Entscheidungen
+- **MapLibre GL 6** (BSD-3) zeichnet die Karte. Es lädt erst, wenn man eine Karte öffnet (zusammen etwa 0,4 MB komprimiert), und liegt nicht im Offline-Speicher.
+- **Die CSP blieb unverändert.** Die geplante Lockerung für `data:` und `blob:` war nicht nötig: Der Worker ist eine eigene Datei, das Stylesheet
+  von MapLibre wird nicht eingebunden, die wenigen nötigen Regeln stehen in `RouteMap.svelte`.
+- **PMTiles liest eigener Code** (`pmtiles.ts`) statt einer weiteren Abhängigkeit.
+- **Beschriftung** zeichnet MapLibre mit der Schrift Inter, die schon im Image liegt. Eigene Schriftkacheln sind nicht nötig.
+
+## Testen
+Die Tests erzeugen erfundene Kartendaten (`e2e/karte.ts`) und erfundene Strecken. **Nie echte Strecken verwenden**, auch nicht lokal.
+Für einen Blick auf das Aussehen einen kleinen Ausschnitt ohne Bezug zum Wohnort laden und in `/e2e`:
+`KARTE=<Ordner mit beiden Dateien> BILDER=1 npx playwright test route`

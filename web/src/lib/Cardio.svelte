@@ -4,12 +4,15 @@
   import { longDate, today } from './format'
   import { takeCardio } from './handover'
   import { append, loadPages, type Page } from './pages'
+  import { navigate } from './router.svelte'
   import { authed } from './session.svelte'
   import { newId } from './workout'
 
   let list = $state.raw<Page<Cardio> | null>(null)
   let form = $state<CardioForm | null>(null)
   let isNew = $state(false)
+  /** Einheit, die gerade geändert wird */
+  let opened = $state.raw<Cardio | undefined>()
   let confirm = $state(false)
   let error = $state('')
   let busy = $state(false)
@@ -32,6 +35,7 @@
 
   /** Öffnet das Formular für eine Einheit, ohne e für eine neue. */
   function edit(e?: Cardio) {
+    opened = e
     isNew = !e
     form = e ? toForm(e) : emptyForm(newId(), today(), list?.entries[0]?.type ?? 'run')
     confirm = false
@@ -68,6 +72,7 @@
 
 {#snippet editor(f: CardioForm)}
   <h2 id="formular">{isNew ? 'Neue Einheit' : 'Einheit ändern'}</h2>
+  {#if opened?.route}<a class="button" href="/karte/{opened.id}" onclick={navigate}>Strecke auf der Karte</a>{/if}
   <form onsubmit={save} aria-label={isNew ? 'Neue Einheit' : 'Einheit ändern'}>
     <label>
       Art
@@ -115,6 +120,7 @@
     <h2 id="einheiten">Bisherige Einheiten</h2>
     {#if !form}<p class="error" role="alert">{error}</p>{/if}
     {#if list}
+      {#if list.entries.some((e) => e.route)}<a class="button" href="/karte" onclick={navigate}>Alle Strecken auf der Karte</a>{/if}
       <ul class="rows">
         {#each list.entries as e (e.id)}
           <li>

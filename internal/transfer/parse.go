@@ -518,6 +518,9 @@ func (p *Parsed) check(now time.Time) {
 			p.problem(c.line, "Der Durchschnittspuls liegt über dem Höchstpuls")
 		}
 		text(c.line, "Notiz", &c.Note, 0, 2000)
+		if err := training.CheckRoute(c.Route); err != nil {
+			p.problem(c.line, "%s", err)
+		}
 		if c.Source != "apple_health" {
 			source(c.line, c.Source)
 		}

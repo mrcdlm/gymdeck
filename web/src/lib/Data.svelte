@@ -3,7 +3,7 @@
   import { addMonths } from './dates'
   import { longDate, today } from './format'
   import { gym, sync } from './gym.svelte'
-  import { type Health, healthFile, isZip, readHealth, skippedText } from './health'
+  import { type Health, healthFile, isZip, readHealth, readRoutes, type Routes, skippedText } from './health'
   import { authed, refresh } from './session.svelte'
   import { count, countEntries, doneText, entryText, fileName, groups, type Preview, select } from './transfer'
 
@@ -22,6 +22,9 @@
 
   /** Export aus Apple Health. Er bleibt auf dem Gerät, file enthält nur den Teil für gymdeck. */
   let health = $state.raw<Health | null>(null)
+  let zip: File | null = null
+  /** Schon gelesene Strecken. Ein anderer Tag liest nur dazu, was fehlt. */
+  let routes: Routes = new Map()
   /** Übernommen wird ab diesem Tag. */
   let from = $state('')
   let percent = $state<number | null>(null)
@@ -102,7 +105,8 @@
   }
 
   function reset() {
-    file = preview = health = null
+    file = preview = health = zip = null
+    routes = new Map()
     mapping = {}
     chosen = new Set()
     programs = true
@@ -118,6 +122,7 @@
         percent = 0
         try {
           health = await readHealth(source, (share) => (percent = Math.floor(share * 100)))
+          zip = source
         } finally {
           percent = null
         }
@@ -131,7 +136,12 @@
     })
 
   async function lookAtHealth() {
-    file = new File([healthFile(health!, from)], 'apple-health.json')
+    try {
+      await readRoutes(zip!, health!, from, routes, (share) => (percent = Math.floor(share * 100)))
+    } finally {
+      percent = null
+    }
+    file = new File([healthFile(health!, from, routes)], 'apple-health.json')
     await look()
   }
 
@@ -201,7 +211,7 @@
       <li>Wähle „In Dateien sichern“ und danach hier die ZIP-Datei aus.</li>
       <li>Lösche die ZIP-Datei anschließend wieder, sie enthält alle deine Gesundheitsdaten.</li>
     </ol>
-    <p>gymdeck liest die Datei nur auf deinem Gerät. Übertragen werden nur die Ausdauer-Workouts.</p>
+    <p>gymdeck liest die Datei nur auf deinem Gerät. Übertragen werden nur die Ausdauer-Workouts und deren aufgezeichnete Strecken.</p>
   </details>
 </section>
 

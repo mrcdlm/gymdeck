@@ -17,6 +17,8 @@ export interface Cardio {
   maxHr: number | null
   note: string
   source: string
+  /** Es gibt eine aufgezeichnete Strecke */
+  route: boolean
   /** Sekunden je perM Meter, 0 = unbekannt */
   paceS: number
   perM: number

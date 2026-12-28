@@ -17,6 +17,8 @@ function serviceWorker(): Plugin {
       const files: string[] = []
       for (const [name, item] of Object.entries(bundle)) {
         hash.update(name).update(item.type === 'chunk' ? item.code : item.source)
+        // Die Karte braucht ohnehin eine Verbindung und ist groß. Sie lädt erst, wenn man eine Strecke öffnet.
+        if ((item.type === 'chunk' && item.isDynamicEntry) || name.includes('maplibre')) continue
         files.push(name === 'index.html' ? '/' : `/${name}`)
       }
       for (const name of readdirSync('public')) {
@@ -41,6 +43,7 @@ export default defineConfig({
     // Die CSP erlaubt weder data:-Adressen noch Inline-Skripte.
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
+    chunkSizeWarningLimit: 1100, // MapLibre, lädt nur mit der Karte
   },
   server: { proxy: { '/api': 'http://localhost:8080', '/auth': 'http://localhost:8080' } },
   test: { include: ['src/**/*.test.ts'] },

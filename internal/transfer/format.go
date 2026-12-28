@@ -127,6 +127,7 @@ type Cardio struct {
 	AvgHR       *int       `json:"avg_hr,omitempty"`
 	MaxHR       *int       `json:"max_hr,omitempty"`
 	Note        string     `json:"note,omitempty"`
+	Route       []string   `json:"route,omitempty"` // aufgezeichnete Strecke, siehe training.CheckRoute
 	Source      string     `json:"source,omitempty"`
 	SourceID    string     `json:"source_id,omitempty"` // Kennung bei der Quelle, ersetzt die ID
 	Created     *time.Time `json:"created,omitempty"`

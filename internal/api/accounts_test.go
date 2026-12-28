@@ -23,6 +23,7 @@ type app struct {
 	h    http.Handler
 	auth *auth.Service
 	log  bytes.Buffer
+	maps string // Ordner mit Kartendaten
 }
 
 // device ist ein Browser mit eigenem Cookie.
@@ -39,11 +40,11 @@ func newApp(t *testing.T) *app {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	a := &app{t: t}
+	a := &app{t: t, maps: t.TempDir()}
 	if a.auth, err = auth.New(t.Context(), db, auth.Options{SecretKey: bytes.Repeat([]byte{7}, 32)}); err != nil {
 		t.Fatal(err)
 	}
-	a.h = New(Options{Version: "1.2.3", DB: db, Store: db, Auth: a.auth, Frontend: files, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
+	a.h = New(Options{Version: "1.2.3", DB: db, Store: db, Auth: a.auth, Frontend: files, MapDir: a.maps, Log: slog.New(slog.NewTextHandler(&a.log, nil)),
 		TrustedProxies: []netip.Prefix{netip.MustParsePrefix("192.0.2.1/32")}})
 	return a
 }

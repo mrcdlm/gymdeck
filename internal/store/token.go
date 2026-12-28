@@ -61,7 +61,7 @@ func (s *Store) TokenByHash(ctx context.Context, hash []byte) (Token, error) {
 // Alles in einer Transaktion, damit zwei Lieferungen zugleich nichts doppelt anlegen.
 func (s *Store) Deliver(ctx context.Context, t Token, from, to string, now time.Time, merge func([]Cardio) []Cardio) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		known, err := query(ctx, tx, (*Cardio).fields, `SELECT `+cardioColumns+` FROM cardio WHERE user_id = ? AND local_date BETWEEN ? AND ?
+		known, err := query(ctx, tx, (*Cardio).fields, cardioSelect+` WHERE user_id = ? AND local_date BETWEEN ? AND ?
 			ORDER BY local_date, coalesce(started_at, ''), created_at, id`, t.UserID, from, to)
 		if err != nil {
 			return err

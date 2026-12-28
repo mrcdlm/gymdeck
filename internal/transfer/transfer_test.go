@@ -253,7 +253,7 @@ func full() store.State {
 	}
 	seconds, meters, avg, max := 1987, 5003, 141, 172
 	s.Cardio = []store.Cardio{
-		{ID: uid(300), Type: training.CardioRun, Date: "2030-01-18", StartedAt: &start, DurationS: &seconds, DistanceM: &meters, AvgHR: &avg, MaxHR: &max, Note: "=windig; kalt", Source: "manual", CreatedAt: start},
+		{ID: uid(300), Type: training.CardioRun, Date: "2030-01-18", StartedAt: &start, DurationS: &seconds, DistanceM: &meters, AvgHR: &avg, MaxHR: &max, Note: "=windig; kalt", Route: []string{"_p~iF~ps|U_ulLnnqC", "????"}, Source: "manual", CreatedAt: start},
 		{ID: uid(301), Type: training.CardioSwim, Date: "2030-01-19", DistanceM: &meters, Source: "import", CreatedAt: end},
 	}
 	s.Weights = []store.Weight{{Date: "2030-01-17", WeightG: 80450, Source: "manual"}, {Date: "2030-01-18", WeightG: 80000, Source: "import"}}
@@ -556,6 +556,42 @@ func TestCardioFromDevice(t *testing.T) {
 		if p, _ := build(t, broken, store.State{}, nil); len(p.Problems) == 0 {
 			t.Error(name)
 		}
+	}
+}
+
+func TestRouteFromDevice(t *testing.T) {
+	const line = "_p~iF~ps|U_ulLnnqC"
+	file := func(more string) string {
+		return `{"format":"gymdeck","version":1,"cardio":[{"source":"apple_health","source_id":"a","date":"2030-01-10","type":"bike","duration_min":30` + more + `}]}`
+	}
+	with := file(`,"route":["` + line + `"]`)
+	p, all := build(t, file(""), store.State{}, nil)
+	s := store.State{Cardio: choose(t, p, all).Cardio}
+	if p.Entries[0].Route || s.Cardio[0].Route != nil {
+		t.Fatalf("%+v", p.Entries)
+	}
+
+	// Die Einheit ist schon da, nur die Strecke fehlt noch.
+	if p, all = build(t, with, s, nil); p.Entries[0].Status != StatusRoute || !p.Entries[0].Route {
+		t.Fatalf("%+v", p.Entries)
+	}
+	s.Cardio = choose(t, p, all).Cardio
+	if !slices.Equal(s.Cardio[0].Route, []string{line}) {
+		t.Fatalf("%+v", s.Cardio)
+	}
+	for name, again := range map[string]string{"dieselbe": with, "ohne": file(""), "anders ausgedünnt": file(`,"route":["????"]`)} {
+		if p, all = build(t, again, s, nil); p.Entries[0].Status != StatusSame || !slices.Equal(all.cardio[0].Route, []string{line}) {
+			t.Errorf("%s: %+v", name, p.Entries)
+		}
+	}
+
+	// Gelöscht ist auch die Strecke weg. Holt man die Einheit zurück, kommt sie aus der Datei.
+	s.Cardio[0].Deleted, s.Cardio[0].Route = true, nil
+	if p, all = build(t, with, s, nil); p.Entries[0].Status != StatusDeleted || len(all.cardio[0].Route) != 1 {
+		t.Errorf("%+v", p.Entries)
+	}
+	if p, _ = build(t, file(`,"route":["abc"]`), s, nil); len(p.Problems) != 1 || p.Problems[0].Line != 1 {
+		t.Errorf("%+v", p.Problems)
 	}
 }
 

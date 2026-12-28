@@ -13,7 +13,9 @@ import (
 )
 
 type Config struct {
-	DataDir        string
+	DataDir string
+	// MapDir enthält die Kartendaten. Fehlen sie, zeigt gymdeck Strecken ohne Karte.
+	MapDir         string
 	Port           int
 	LogLevel       slog.Level
 	TrustedProxies []netip.Prefix
@@ -36,10 +38,13 @@ type OIDC struct {
 func Load() (Config, error) { return load(os.Getenv) }
 
 func load(getenv func(string) string) (Config, error) {
-	c := Config{DataDir: "/data", Port: 8080, LogLevel: slog.LevelInfo, PasswordLogin: true}
+	c := Config{DataDir: "/data", MapDir: "/karte", Port: 8080, LogLevel: slog.LevelInfo, PasswordLogin: true}
 
 	if v := getenv("DATA_DIR"); v != "" {
 		c.DataDir = v
+	}
+	if v := getenv("MAP_DIR"); v != "" {
+		c.MapDir = v
 	}
 	if v := getenv("PORT"); v != "" {
 		p, err := strconv.Atoi(v)

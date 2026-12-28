@@ -31,6 +31,10 @@ export const calendarView: View = { path: '/kalender', label: 'Kalender', title:
 /** Verlauf einer Übung unter /kraft/<ID>. */
 export const exerciseView: View = { path: '/kraft', label: 'Kraftverlauf', title: 'Kraftverlauf', icon: '', parent: '/fortschritt', dock: '/fortschritt' }
 
+/** Alle aufgezeichneten Strecken unter /karte, eine einzelne unter /karte/<ID der Einheit>. */
+export const mapView: View = { path: '/karte', label: 'Strecken', title: 'Strecken', icon: '', parent: '/ausdauer', dock: '/ausdauer' }
+export const routeView: View = { ...mapView, title: 'Strecke' }
+
 /** Die Punkte im Dock. Mehr als fünf mit Beschriftung passen nicht aufs iPhone. */
 export const views: readonly View[] = [
   start,
@@ -79,9 +83,13 @@ export const healthView: View = { path: '/apple-health', label: 'Apple Health', 
 /** ID der Übung aus /kraft/<ID>, sonst leer. */
 export const exerciseOf = (path: string) => /^\/kraft\/([\w-]+)\/?$/.exec(path)?.[1] ?? ''
 
+/** ID der Einheit aus /karte/<ID>, sonst leer. */
+export const routeOf = (path: string) => /^\/karte\/([\w-]+)\/?$/.exec(path)?.[1] ?? ''
+
 /** Findet die Ansicht zu einem Pfad. Unbekanntes führt zur Übersicht. */
 export function match(path: string): View {
   const clean = path.replace(/\/+$/, '') || '/'
   if (exerciseOf(clean)) return exerciseView
-  return [...views, calendarView, settingsView, plansView, dataView, healthView, adminView].find((v) => v.path === clean) ?? start
+  if (routeOf(clean)) return routeView
+  return [...views, calendarView, mapView, settingsView, plansView, dataView, healthView, adminView].find((v) => v.path === clean) ?? start
 }

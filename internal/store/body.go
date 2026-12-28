@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"time"
 
 	"github.com/mrcdlm/gymdeck/internal/training"
@@ -20,27 +21,37 @@ type Cardio struct {
 	AvgHR     *int
 	MaxHR     *int
 	Note      string
-	Source    string  // leer = von Hand
-	SourceID  *string // Kennung bei der Quelle, je Quelle eindeutig
+	Source    string   // leer = von Hand
+	SourceID  *string  // Kennung bei der Quelle, je Quelle eindeutig
+	Route     []string // aufgezeichnete Strecke, siehe training.CheckRoute. Beim Speichern heißt leer: bleibt, wie sie ist
 	Deleted   bool
 	CreatedAt time.Time
 }
 
 func (c *Cardio) fields() []any {
-	return []any{&c.ID, &c.Type, &c.Date, optionalTimeScan{&c.StartedAt}, &c.DurationS, &c.DistanceM, &c.AvgHR, &c.MaxHR, &c.Note, &c.Source, &c.SourceID, &c.Deleted, timeScan{&c.CreatedAt}}
+	return []any{&c.ID, &c.Type, &c.Date, optionalTimeScan{&c.StartedAt}, &c.DurationS, &c.DistanceM, &c.AvgHR, &c.MaxHR, &c.Note, &c.Source, &c.SourceID, &c.Deleted, timeScan{&c.CreatedAt}, jsonScan{&c.Route}}
 }
 
-const cardioColumns = `id, type, local_date, started_at, duration_s, distance_m, avg_hr, max_hr, note, source, source_id, deleted, created_at`
+const (
+	cardioColumns = `id, type, local_date, started_at, duration_s, distance_m, avg_hr, max_hr, note, source, source_id, deleted, created_at`
+	cardioSelect  = `SELECT ` + cardioColumns + `, coalesce((SELECT lines FROM cardio_route WHERE cardio_id = cardio.id), '[]') FROM cardio`
+)
 
 // Cardio liefert die neuesten Einheiten ohne gelöschte.
 func (s *Store) Cardio(ctx context.Context, userID string, limit, offset int) ([]Cardio, error) {
-	return query(ctx, s.db, (*Cardio).fields, `SELECT `+cardioColumns+` FROM cardio WHERE user_id = ? AND deleted = 0
+	return query(ctx, s.db, (*Cardio).fields, cardioSelect+` WHERE user_id = ? AND deleted = 0
 		ORDER BY local_date DESC, coalesce(started_at, '') DESC, created_at DESC, id LIMIT ? OFFSET ?`, userID, limit, offset)
+}
+
+// CardioRoutes liefert alle Einheiten mit Strecke, neueste zuerst.
+func (s *Store) CardioRoutes(ctx context.Context, userID string) ([]Cardio, error) {
+	return query(ctx, s.db, (*Cardio).fields, cardioSelect+` WHERE user_id = ? AND deleted = 0 AND id IN (SELECT cardio_id FROM cardio_route WHERE user_id = ?)
+		ORDER BY local_date DESC, coalesce(started_at, '') DESC, created_at DESC, id`, userID, userID)
 }
 
 func (s *Store) CardioByID(ctx context.Context, userID, id string) (Cardio, error) {
 	var c Cardio
-	err := s.db.QueryRowContext(ctx, `SELECT `+cardioColumns+` FROM cardio WHERE user_id = ? AND id = ? AND deleted = 0`, userID, id).Scan(c.fields()...)
+	err := s.db.QueryRowContext(ctx, cardioSelect+` WHERE user_id = ? AND id = ? AND deleted = 0`, userID, id).Scan(c.fields()...)
 	return c, notFound(err)
 }
 
@@ -58,11 +69,27 @@ func saveCardio(ctx context.Context, tx *sql.Tx, userID string, c Cardio) error 
 			duration_s = excluded.duration_s, distance_m = excluded.distance_m, avg_hr = excluded.avg_hr, max_hr = excluded.max_hr,
 			note = excluded.note, deleted = 0`,
 		userID, c.ID, c.Type, c.Date, optionalTime(c.StartedAt), c.DurationS, c.DistanceM, c.AvgHR, c.MaxHR, c.Note, cmp.Or(c.Source, "manual"), c.SourceID, stampUTC(c.CreatedAt))
+	if err != nil || len(c.Route) == 0 {
+		return err
+	}
+	lines, err := json.Marshal(c.Route)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO cardio_route (cardio_id, user_id, lines) VALUES (?, ?, ?)
+		ON CONFLICT (cardio_id) DO UPDATE SET lines = excluded.lines`, c.ID, userID, string(lines))
 	return err
 }
 
+// DeleteCardio lässt die Einheit als gelöscht stehen. Die Strecke verrät Orte und wird deshalb wirklich entfernt.
 func (s *Store) DeleteCardio(ctx context.Context, userID, id string) error {
-	return must(s.db.ExecContext(ctx, `UPDATE cardio SET deleted = 1 WHERE user_id = ? AND id = ? AND deleted = 0`, userID, id))
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := must(tx.ExecContext(ctx, `UPDATE cardio SET deleted = 1 WHERE user_id = ? AND id = ? AND deleted = 0`, userID, id)); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `DELETE FROM cardio_route WHERE user_id = ? AND cardio_id = ?`, userID, id)
+		return err
+	})
 }
 
 // Weight ist das Körpergewicht eines Tages aus einer Quelle.

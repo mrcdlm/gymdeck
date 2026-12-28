@@ -14,6 +14,7 @@
 Alle Quellen schreiben in dieselben Tabellen. Was von selbst sendet, nutzt die Schnittstelle in `/internal/ingest`.
 
 - **Ausdauer:** Art (Laufen, Laufband, Rad, Schwimmen, sonstige), Beginn, Dauer, Strecke, Ø Puls, max. Puls. Tempo wird berechnet.
+- **Strecke auf der Karte:** freiwillig, je Einheit eine. Kommt nur aus dem Export der App Health, siehe [karte.md](karte.md).
 - **Körpergewicht:** ein Wert pro Tag und Quelle. Von Hand eingetragene Werte haben Vorrang.
 - Ruhepuls, HRV, Schlaf und Ernährung sind nicht geplant.
 
@@ -22,7 +23,7 @@ Alle Quellen schreiben in dieselben Tabellen. Was von selbst sendet, nutzt die S
 2. Ähnliche Art (Laufen und Laufband gelten als ähnlich) und mindestens zur Hälfte der kürzeren überschnitten: dieselbe Einheit, egal aus welcher Quelle.
 3. Vorhandener Eintrag ohne Uhrzeit: dieselbe, wenn Tag und Art passen und Dauer und Strecke um höchstens ein Viertel abweichen.
 
-Die Schnittstelle **ergänzt nur, was fehlt**. Vorhandene Werte, Art und Notiz bleiben, Gelöschtes kommt nicht wieder (`ingest.Merge`).
+Die Schnittstelle nimmt keine Strecken an und **ergänzt nur, was fehlt**. Vorhandene Werte, Art und Notiz bleiben, Gelöschtes kommt nicht wieder (`ingest.Merge`).
 Beim Import über eine Datei entscheidet man in der Vorschau selbst. Krafttraining der Uhr übernimmt gymdeck nicht.
 
 ## Apple Health
@@ -33,8 +34,9 @@ nötig sein.** Deshalb gibt es zwei Wege nur mit dem, was iOS mitbringt. „Heal
 Health → Profilbild → „Alle Gesundheitsdaten exportieren“ → in Dateien sichern → in gymdeck unter Einstellungen → Export und Import wählen.
 
 - **Die ZIP-Datei bleibt auf dem Gerät.** Der Browser liest sie stückweise (`zip.ts`, `health.ts`) und schickt nur Ausdauer-Workouts im
-  Austauschformat an die übliche Vorschau. Gewicht, Puls-Einzelwerte, Schlaf usw. verlassen das Gerät nie. So ist es gewünscht.
+  Austauschformat an die übliche Vorschau, draußen samt Strecke. Gewicht, Puls-Einzelwerte, Schlaf usw. verlassen das Gerät nie. So ist es gewünscht.
 - Vorausgewählt sind die letzten drei Monate, das Datum lässt sich ändern.
+- **Strecken nachtragen:** Ist eine Einheit schon da, aber ohne Strecke, bietet die Vorschau „Strecke ergänzen“ an. Eine vorhandene Strecke bleibt.
 - **Kennung:** Der Export enthält keine IDs. `source_id` ist deshalb Beginn in UTC plus Art, z. B. `2026-01-05T17:30:00Z/Running`.
   Art und Notiz gehören nach dem ersten Import dem Benutzer, ein weiterer Import ändert sie nicht.
 - **Nicht übernommen, aber gezählt und angezeigt:** Krafttraining (steht in gymdeck), Yoga und Ähnliches, unter einer Minute, Unlesbares
@@ -45,6 +47,7 @@ Health → Profilbild → „Alle Gesundheitsdaten exportieren“ → in Dateien
 - Der Name hängt von der Sprache ab (`export.xml`, `Export.xml`, `导出.xml`). Genommen wird die größte XML-Datei außer `*_cda.xml`.
 - Der Kopf (DTD) ist seit iOS 16 fehlerhaft, strenge XML-Parser brechen ab. Entpackt sind 200 MB bis über 1 GB üblich.
 - Puls und Strecke stehen in `WorkoutStatistics` (`average`, `maximum`, `sum`, `unit`), in alten Exporten die Strecke in `totalDistance`.
+- Der Verlauf steht in `workout-routes/*.gpx`. Das Workout verweist darauf mit `WorkoutRoute` und `FileReference`.
 
 ### Weg 2: Kurzbefehl (gebaut, am iPhone noch nicht getestet)
 Der Kurzbefehl nutzt die Schnittstelle unten. Die Anleitung zum Zusammenklicken steht in der App unter Einstellungen → Apple Health
@@ -154,6 +157,7 @@ damals (`target`). Am einfachsten sieht man das vollständige Format an einem ei
 - Fehlt `target`, kommt die Vorgabe aus der gleichnamigen Einheit des aktiven Programms, sonst aus den Sätzen selbst.
 - Tippfehler in Feldnamen, IDs doppelt, Datum in der Zukunft usw. sind Fehler. Mit einem Fehler wird nichts übernommen.
 - `cardio`: `type` ist `run`, `treadmill`, `bike`, `swim` oder `other`. Dauer oder Strecke ist Pflicht, `start`, `avg_hr`, `max_hr` und `note` nicht.
+  `route` ist die Strecke auf der Karte: eine Liste von Linien im *Encoded Polyline Format* (5 Nachkommastellen). In CSV gibt es sie nicht.
 - `body_weight`: höchstens ein Wert je Tag. Er ersetzt den von Hand eingetragenen nur, wenn man ihn in der Vorschau auswählt.
 
 **Was die Vorschau vorauswählt:** nur eindeutig Neues. Gibt es an dem Tag schon ein anderes Training oder eine Einheit derselben Art (mit Uhrzeiten: mindestens zur Hälfte überschnitten), weicht der Stand ab oder wurde

@@ -61,7 +61,7 @@ func Export(s store.State, now time.Time) File {
 		if c.Deleted {
 			continue
 		}
-		out := Cardio{ID: c.ID, Date: c.Date, Type: string(c.Type), Start: moment(c.StartedAt), AvgHR: c.AvgHR, MaxHR: c.MaxHR, Note: c.Note, Source: c.Source, Created: &c.CreatedAt}
+		out := Cardio{ID: c.ID, Date: c.Date, Type: string(c.Type), Start: moment(c.StartedAt), AvgHR: c.AvgHR, MaxHR: c.MaxHR, Note: c.Note, Route: c.Route, Source: c.Source, Created: &c.CreatedAt}
 		if c.DurationS != nil {
 			minutes := math.Round(float64(*c.DurationS)/60*10_000) / 10_000 // genau genug für ganze Sekunden
 			out.DurationMin = &minutes

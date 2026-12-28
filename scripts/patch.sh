@@ -50,6 +50,7 @@ npm --prefix web run build
 go vet ./...
 go test ./...
 bash deploy/update_test.sh
+bash deploy/karte_test.sh
 bash scripts/audit.sh || die "Es bleiben bekannte Lücken, siehe oben. Dafür braucht es ein größeres Update."
 
 step "Seit $last enthalten"

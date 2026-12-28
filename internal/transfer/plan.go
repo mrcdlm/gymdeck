@@ -21,6 +21,7 @@ const (
 	StatusSame    Status = "same"    // schon vorhanden, nichts zu tun
 	StatusChanged Status = "changed" // vorhanden, die Datei hat einen anderen Stand
 	StatusDeleted Status = "deleted" // in gymdeck gelöscht, käme zurück
+	StatusRoute   Status = "route"   // vorhanden, nur die aufgezeichnete Strecke käme dazu
 )
 
 // Preview zeigt vor dem Import, was passieren würde.
@@ -60,6 +61,7 @@ type Entry struct {
 	Type      training.CardioType `json:"type,omitempty"`
 	DurationS *int                `json:"durationS,omitempty"`
 	DistanceM *int                `json:"distanceM,omitempty"`
+	Route     bool                `json:"route,omitempty"` // mit aufgezeichneter Strecke
 	WeightG   int                 `json:"weightG,omitempty"`
 }
 
@@ -431,8 +433,11 @@ func (b *builder) matchCardio() []cardioCandidate {
 			ID: c.ID, Type: training.CardioType(c.Type), Date: c.Date, Note: c.Note, Source: c.Source, CreatedAt: b.created(c.Created, i, len(b.Cardio)),
 			// Was in der Datei fehlt, bleibt, wie es ist.
 			StartedAt: cmp.Or(c.start, old.StartedAt), DurationS: cmp.Or(c.seconds(), old.DurationS), DistanceM: cmp.Or((*int)(c.DistanceKm), old.DistanceM),
-			AvgHR: cmp.Or(c.AvgHR, old.AvgHR), MaxHR: cmp.Or(c.MaxHR, old.MaxHR),
+			AvgHR: cmp.Or(c.AvgHR, old.AvgHR), MaxHR: cmp.Or(c.MaxHR, old.MaxHR), Route: c.Route,
 		}}
+		if len(c.Route) == 0 || c.device && len(old.Route) > 0 {
+			x.Route = old.Route // eine Aufzeichnung ändert sich nicht, höchstens die Art, sie auszudünnen
+		}
 		if c.SourceID != "" {
 			x.SourceID = &c.SourceID
 		}
@@ -448,12 +453,19 @@ func (b *builder) matchCardio() []cardioCandidate {
 			x.status = StatusDeleted
 		case known && x.Type == old.Type && x.Date == old.Date && x.Note == old.Note && sameTime(x.StartedAt, old.StartedAt) &&
 			same(x.DurationS, old.DurationS) && same(x.DistanceM, old.DistanceM) && same(x.AvgHR, old.AvgHR) && same(x.MaxHR, old.MaxHR):
-			x.status = StatusSame
+			switch {
+			case slices.Equal(x.Route, old.Route):
+				x.status = StatusSame
+			case len(old.Route) == 0:
+				x.status = StatusRoute
+			default:
+				x.status = StatusChanged
+			}
 		case known:
 			x.status = StatusChanged
 		}
 		b.preview.Entries = append(b.preview.Entries, Entry{
-			Key: c.ID, Kind: KindCardio, Date: c.Date, Status: x.status, Name: name, Type: x.Type, DurationS: x.DurationS, DistanceM: x.DistanceM,
+			Key: c.ID, Kind: KindCardio, Date: c.Date, Status: x.status, Name: name, Type: x.Type, DurationS: x.DurationS, DistanceM: x.DistanceM, Route: len(x.Route) > 0,
 			SameDay: x.status == StatusNew && slices.ContainsFunc(b.state.Cardio, func(o store.Cardio) bool {
 				return !o.Deleted && !inFile[o.ID] && maybeSame(o, x.Cardio)
 			}),

@@ -15,9 +15,10 @@
   import Plans from './lib/Plans.svelte'
   import Progress from './lib/Progress.svelte'
   import { navigate, router } from './lib/router.svelte'
+  import Routes from './lib/Routes.svelte'
   import { refresh, session } from './lib/session.svelte'
   import Training from './lib/Training.svelte'
-  import { adminView, calendarView, dataView, exerciseView, healthView, plansView, settingsView, start } from './lib/views'
+  import { adminView, calendarView, dataView, exerciseView, healthView, mapView, plansView, routeView, settingsView, start } from './lib/views'
   import Workout from './lib/Workout.svelte'
 
   let online = $state(navigator.onLine)
@@ -95,6 +96,8 @@
         <Training />
       {:else if view.path === '/ausdauer'}
         <Cardio />
+      {:else if view === mapView || view === routeView}
+        {#key router.route}<Routes id={router.route} />{/key}
       {:else if view.path === '/koerper'}
         <Body />
       {:else if view === settingsView}

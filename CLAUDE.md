@@ -8,12 +8,13 @@ Weitere Dokumente (bei Bedarf lesen):
 - [docs/betrieb.md](docs/betrieb.md): Hosting, Updates, Backup, Mirror, Pocket ID
 - [docs/post-quanten.md](docs/post-quanten.md): was heute wirklich post-quanten-geschützt ist
 - [docs/datenquellen.md](docs/datenquellen.md): Apple Health, Garmin, Import und Export
-- [docs/karte.md](docs/karte.md): Plan für die 3D-Karte (0.10.0) mit offenen Fragen
+- [docs/karte.md](docs/karte.md): Strecken und 3D-Karte, Kartendaten, Entscheidungen dazu
 - [docs/design/](docs/design/): Design-Vorlage (`Main.dc.html` = Übersicht, `Log.dc.html` = Training eintragen)
 
 ## Stand (28.12.2026)
-**v0.9.0** (neue Muskel-Figur zum Antippen, Verlaufslinien, vorausgefülltes Körpergewicht, dunklere Karten; ohne Migration) ist die neueste Version.
-Auf docker02 lief zuletzt v0.5.0, das Update auf v0.9.0 steht aus (geht direkt, Migrationen laufen beim Start).
+**v0.10.0** (Strecken aus Apple Health auf einer 3D-Karte; mit Migration) ist die neueste Version.
+Auf docker02 lief zuletzt v0.5.0, das Update auf v0.10.0 steht aus (geht direkt, Migrationen laufen beim Start). Für die Karte braucht
+die `docker-compose.yml` dort eine neue Zeile und `karte.sh` muss einmal laufen, siehe docs/betrieb.md.
 
 | Phase | Stand | Offen |
 |---|---|---|
@@ -21,15 +22,14 @@ Auf docker02 lief zuletzt v0.5.0, das Update auf v0.9.0 steht aus (geht direkt, 
 | 1 Login | gebaut, Sicherheits-Review gemacht | Pocket ID einrichten und den Login damit am iPhone testen |
 | 2 Training | fertig | – |
 | 3 Import/Export | fertig, alte Daten übernommen | – |
-| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0) | beides am echten iPhone testen |
+| 4 Gesundheitsdaten | Ausdauer (`/ausdauer`) und Körpergewicht (`/koerper`) von Hand (0.4.0); Ausdauer aus Apple Health per Export-Datei und per Kurzbefehl über eine Schnittstelle (0.7.0); Strecken und 3D-Karte (`/karte`, 0.10.0) | alles am echten iPhone testen, Strecken mit einem echten Export |
 | 5 Auswertung | Übersicht, Kalender, Gewichtsverlauf (0.5.0); 1RM, Volumen, Heatmap, Trendlinie (0.6.0) | – |
 | 6 Garmin | – | wartet auf eine Garmin-Uhr |
 
 **Geplante Reihenfolge:**
-1. **0.10.0: Strecken und 3D-Karte.** Erst die offenen Fragen in docs/karte.md klären (Gebiet, Tabelle, MapLibre, CSP), dann bauen.
-2. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
-   Dazu ein kurzes Sicherheits-Review für alles seit Phase 2, vor allem die Schnittstelle für Apple Health. Bis dahin ist gymdeck nur im Heimnetz erreichbar.
-3. **Am echten iPhone testen:** 0.8.0 und 0.9.0, dazu Apple Health (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
+1. **Öffentliche Freigabe:** vorher den Test der nächtlichen Patches nachholen, denn dann müssen Sicherheitsupdates von selbst kommen.
+   Dazu ein kurzes Sicherheits-Review für alles seit Phase 2, vor allem die Schnittstelle für Apple Health und die Karte. Bis dahin ist gymdeck nur im Heimnetz erreichbar.
+2. **Am echten iPhone testen:** 0.8.0 bis 0.10.0, dazu Apple Health (Rest von Phase 4). Nur Ausdauer, keine kostenpflichtigen und keine fremden Apps, siehe docs/datenquellen.md.
 
 **Ideen, nicht beschlossen:** Meilensteine, weibliche Muskel-Figur.
 
@@ -52,6 +52,7 @@ Auf docker02 lief zuletzt v0.5.0, das Update auf v0.9.0 steht aus (geht direkt, 
 | Frontend | Svelte 5, TypeScript, Vite; statischer Build per `go:embed` im Go-Programm |
 | Offline | Service Worker und IndexedDB |
 | Diagramme | eigene SVG-Komponenten, keine Diagramm-Bibliothek |
+| Karte | MapLibre GL 6, erst beim Öffnen geladen; Kartendaten als PMTiles auf docker02, nicht im Image |
 | Tests | `go test`, Vitest, Playwright (WebKit, iPhone-Format) |
 | Image | Multi-Stage, `distroless/static`, UID/GID 10001, nur amd64 |
 
@@ -70,7 +71,7 @@ Neue Abhängigkeiten nur mit gutem Grund: Jede ist Angriffsfläche und Update-Ar
 /internal/fakeidp     nachgebauter OIDC-Anbieter, nur für Tests
 /web                  Svelte-Frontend
 /e2e                  Playwright
-/deploy               docker-compose.yml, .env.example, Update-Skript mit systemd-Timer
+/deploy               docker-compose.yml, .env.example, Update-Skript mit systemd-Timer, karte.sh (Kartendaten laden)
 /scripts              patch.sh, audit.sh (bekannte Lücken), check-release.sh (darf der Tag raus?)
 ```
 
@@ -167,13 +168,14 @@ Datenbank. Dadurch erscheinen importierte Trainings automatisch in allen Verläu
 - IDs sind UUIDs und entstehen auf dem Gerät. Schreiben ist wiederholbar: zweimal senden ergibt einen Eintrag.
 - Jeder Eintrag kennt seine Herkunft: `source` (`manual`, `import`, `apple_health`, `garmin`) und `source_id`.
 - Ausdauer, Körpergewicht und Gesundheitswerte haben **quellenneutrale** Tabellen (siehe docs/datenquellen.md).
+- **Strecken** (`cardio_route`) gehören zu einer Ausdauer-Einheit und verschwinden mit ihr. Sie sind Standortdaten: Koordinaten nie ins Log, nie in eine URL.
 - Migrationen nur vorwärts, vor jeder automatisch ein Backup.
 - **Neue Migrationen nur in Minor-Versionen** (0.2.0), nie in Patches (0.1.1). Sonst ist der automatische Rückweg nicht sicher.
 
 ## Offline
 - Offline geht: Training starten, Sätze eintragen, korrigieren, abschließen, Einstellungen einer Übung ändern. Ziele und „Letztes Mal“ für alle Einheiten
   des aktiven Programms liegen auf dem Gerät.
-- Abschluss mit Bestwerten, Verläufe, Kalender, Plan-Bearbeitung, Ausdauer und Körpergewicht brauchen eine Verbindung.
+- Abschluss mit Bestwerten, Verläufe, Kalender, Plan-Bearbeitung, Ausdauer, Körpergewicht und Karte brauchen eine Verbindung.
 - Jeder Satz wird sofort lokal gespeichert, dann übertragen. Offenes ist sichtbar markiert.
 - iOS kennt keinen Background Sync: übertragen wird beim Öffnen, beim Zurückkehren und bei „online“.
 - Bei Konflikten gewinnt pro Satz die letzte Änderung, bei Einstellungen die zuletzt übertragene.
@@ -243,6 +245,7 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
 - Nach Änderungen am Aussehen Bilder in 393 px und am Desktop ansehen (`BILDER=1 npx playwright test progress` in `/e2e`). Die Tests prüfen Breite und Größen, nicht das Aussehen.
 - Die Muskel-Figur (`BodyMap.svelte`, Formen in `bodypaths.ts`) stammt aus react-native-body-highlighter (MIT). Fremdes im Frontend steht mit Lizenztext
   in `web/public/lizenzen.txt`. Antippen geht auch über die Liste darunter, denn manche Muskeln sind in der Figur schmal.
+- Die Karte zeigt nur aufgezeichnete Strecken, keine Suche, Planung oder Navigation. Ohne Kartendaten oder WebGL bleibt der Umriss (`RouteMap.svelte`).
 - Gym ist ein Quadrat, Ausdauer ein Kreis (`Marks.svelte`), damit es auch ohne Farben geht.
 
 ## Befehle
@@ -250,7 +253,7 @@ Die Vorlagen sind Referenz für Aussehen und Werte, kein Code zum Übernehmen (s
 go vet ./... && go test ./...
 npm --prefix web run dev | build | lint | test
 npm --prefix e2e test     # baut Frontend und Programm selbst; braucht Browser-Bibliotheken, die im Code Server fehlen; dort mit --workers=2
-bash deploy/update_test.sh
+bash deploy/update_test.sh && bash deploy/karte_test.sh
 ./scripts/patch.sh        # Sicherheits- und Patch-Update: aktualisieren, testen, nach Rückfrage taggen und pushen
 ```
 Go und Node liegen unter `~/.local`. Docker gibt es im Code Server nicht: Das Image baut GitHub, getestet wird auf docker02.

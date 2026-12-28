@@ -72,7 +72,8 @@ func accessLog(log *slog.Logger, trusted []netip.Prefix, next http.Handler) http
 		sw := &statusWriter{ResponseWriter: w}
 		next.ServeHTTP(sw, r)
 		level := slog.LevelInfo
-		if r.URL.Path == "/healthz" && sw.status == http.StatusOK {
+		// Eine Karte besteht aus Dutzenden Ausschnitten, die im Log nichts nützen.
+		if sw.status < 400 && (r.URL.Path == "/healthz" || strings.HasPrefix(r.URL.Path, mapPath)) {
 			level = slog.LevelDebug
 		}
 		log.Log(r.Context(), level, "Anfrage", "method", r.Method, "path", r.URL.Path,

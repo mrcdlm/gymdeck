@@ -14,8 +14,14 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.DataDir != "/data" || c.Port != 8080 || len(c.TrustedProxies) != 0 || c.PingURL != "" {
+	if c.DataDir != "/data" || c.MapDir != "/karte" || c.Port != 8080 || len(c.TrustedProxies) != 0 || c.PingURL != "" {
 		t.Fatalf("unerwartete Standardwerte: %+v", c)
+	}
+}
+
+func TestMapDir(t *testing.T) {
+	if c, err := load(env(map[string]string{"MAP_DIR": "/srv/karte"})); err != nil || c.MapDir != "/srv/karte" {
+		t.Fatal(c, err)
 	}
 }
 

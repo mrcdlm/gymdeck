@@ -43,11 +43,12 @@ type cardioJSON struct {
 	ID string `json:"id"`
 	cardioInput
 	Source string `json:"source"`
+	Route  bool   `json:"route"` // Es gibt eine aufgezeichnete Strecke
 	training.Speed
 }
 
 func toCardioJSON(c store.Cardio) cardioJSON {
-	out := cardioJSON{ID: c.ID, Source: c.Source, cardioInput: cardioInput{
+	out := cardioJSON{ID: c.ID, Source: c.Source, Route: len(c.Route) > 0, cardioInput: cardioInput{
 		Type: c.Type, Date: c.Date, DurationS: c.DurationS, DistanceM: c.DistanceM, AvgHR: c.AvgHR, MaxHR: c.MaxHR, Note: c.Note,
 	}}
 	if c.StartedAt != nil {

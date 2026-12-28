@@ -27,6 +27,7 @@ type Options struct {
 	Store          *store.Store
 	Auth           *auth.Service
 	Frontend       fs.FS
+	MapDir         string
 	TrustedProxies []netip.Prefix
 	Log            *slog.Logger
 }
@@ -56,6 +57,7 @@ func New(o Options) http.Handler {
 	gym.bodyRoutes(mux)
 	gym.ingestRoutes(mux)
 	transferer{gym, make(chan struct{}, 1)}.routes(mux)
+	mapper{gym, o.MapDir}.routes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "Nicht gefunden")
 	})

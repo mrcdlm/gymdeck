@@ -47,7 +47,7 @@ GitHub → Packages → gymdeck → Package settings → *Change visibility* →
 oder internen Adressen stecken.
 
 ## 3. Stack auf docker02
-Als root. Aus [/deploy](../deploy) gehören `docker-compose.yml`, `.env.example`, `update.env.example` und `update.sh` nach
+Als root. Aus [/deploy](../deploy) gehören `docker-compose.yml`, `.env.example`, `update.env.example`, `update.sh` und `karte.sh` nach
 `/opt/stacks/gymdeck`, die beiden `gymdeck-update.*` nach `/etc/systemd/system`.
 
 ```sh
@@ -91,6 +91,22 @@ erscheint ein neuer. Weitere Konten: Einstellungen → Verwaltung → *Einladen*
 Dort lassen sich auch Konten zurücksetzen und löschen, Backups anlegen und der Zustand prüfen, z. B. ob `TRUSTED_PROXIES` stimmt.
 
 `/healthz` antwortet mit 200, wenn Server und Datenbank arbeiten, und verrät sonst nichts, auch keine Version.
+
+### Kartendaten (ab 0.10.0, freiwillig)
+Ohne sie zeigt gymdeck Strecken nur als Umriss. Für ganz Deutschland sind es etwa 4,8 GB, das Skript verlangt 6 GB freien Platz.
+
+1. In der `docker-compose.yml` muss unter `volumes` diese Zeile stehen: `- /srv/gymdeck-karte:/karte:ro,z`
+2. `karte.sh` nach `/opt/stacks/gymdeck` legen und als root starten, am besten in `tmux`:
+
+```sh
+bash /opt/stacks/gymdeck/karte.sh
+cd /opt/stacks/gymdeck && docker compose up -d     # nur beim ersten Mal, wegen der neuen Zeile
+```
+
+- **Aktualisieren:** denselben Befehl noch einmal ausführen, einmal im Jahr reicht. Bis zum Schluss liegen alte und neue Dateien
+  nebeneinander. Bricht der Download ab, bleiben die alten.
+- **Kleineres Gebiet:** als Westen, Süden, Osten, Norden anhängen, z. B. `karte.sh 10.0,51.5,11.2,52.0`.
+- Das Skript holt die Daten von `build.protomaps.com` und `download.mapterhorn.com`. Die Anbieter sehen dabei nur das gewählte Gebiet, nie Strecken.
 
 ## 4. NetBird-Service
 DNS ist fertig: `*.netvrkit.de` zeigt schon auf den VPS. Weder Cloudflare noch Heim-DNS noch FritzBox müssen angepasst werden.
@@ -180,6 +196,7 @@ Alles, was seit der Sicherung eingetragen wurde, geht dabei verloren. Vorher mö
 
 ## 7. Backup
 - **PBS** sichert docker02 jede Nacht, darin auch `/opt/stacks/gymdeck` und `/srv/gymdeck`. Nichts einzurichten.
+  Die Kartendaten unter `/srv/gymdeck-karte` landen dabei mit im Backup. Nötig ist das nicht, `karte.sh` lädt sie jederzeit neu.
 - **Zusätzlich** legt gymdeck täglich und vor jeder Migration eine geprüfte Kopie der Datenbank in `/srv/gymdeck/backups` ab
   (`VACUUM INTO`, dann `PRAGMA integrity_check`). Aufbewahrt werden 14 tägliche und die letzten 5 vor Migrationen.
 - **Von Hand:** `docker compose exec gymdeck /app/gymdeck backup`
@@ -193,6 +210,7 @@ Alles, was seit der Sicherung eingetragen wurde, geht dabei verloren. Vorher mö
 | Passwort vergessen oder zweiter Faktor weg | Verwaltung → Benutzer → *Zugang zurücksetzen*. Beim einzigen Admin: `docker compose exec gymdeck /app/gymdeck reset-password <benutzer>` |
 | Pocket ID nicht erreichbar | mit Passwort anmelden; falls abgeschaltet, `PASSWORD_LOGIN` aus der `.env` nehmen und `docker compose up -d` |
 | Verdacht auf fremden Zugriff | NetBird-Service abschalten, dann Passwort zurücksetzen (beendet alle Sitzungen, löst Pocket ID; bei `PASSWORD_LOGIN=false` die Zeile vorher aus der `.env` nehmen und `docker compose up -d`) und Datenquellen-Tokens neu erzeugen |
+| Karte fehlt, nur der Umriss erscheint | Liegen `karte.pmtiles` und `gelaende.pmtiles` in `/srv/gymdeck-karte`, und steht die Zeile in der `docker-compose.yml`? |
 | `permission denied` auf `/data` | Besitzer `10001` und `:Z` prüfen, `ausearch -m avc -ts recent` |
 
 ## Im Homelab-Standard nachtragen

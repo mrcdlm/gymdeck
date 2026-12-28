@@ -25,6 +25,7 @@ jobs:
       - run: go vet ./...
       - run: go test -race ./...
       - run: bash deploy/update_test.sh
+      - run: bash deploy/karte_test.sh
       - run: shellcheck deploy/*.sh scripts/*.sh e2e/*.sh
 
   web:

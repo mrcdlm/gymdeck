@@ -22,7 +22,7 @@ func (s *Store) CalendarWorkouts(ctx context.Context, userID, from, to string) (
 
 // CardioBetween liefert die Ausdauereinheiten eines Zeitraums, älteste zuerst.
 func (s *Store) CardioBetween(ctx context.Context, userID, from, to string) ([]Cardio, error) {
-	return query(ctx, s.db, (*Cardio).fields, `SELECT `+cardioColumns+` FROM cardio
+	return query(ctx, s.db, (*Cardio).fields, cardioSelect+`
 		WHERE user_id = ? AND deleted = 0 AND local_date BETWEEN ? AND ?
 		ORDER BY local_date, coalesce(started_at, ''), created_at, id`, userID, from, to)
 }
